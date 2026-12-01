@@ -2,10 +2,13 @@
   "use strict";
 
   const CHANNEL = "CHANNEL_SERVICEPROMPT";
+  const PREVIEW_CHANNEL = CHANNEL + "_PREVIEW";
   const seen = new Set();
   let seq = 0;
 
   const bus = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(CHANNEL) : null;
+  const previewBus =
+    typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(PREVIEW_CHANNEL) : null;
   const BUILD = "b" + Date.now();
   let canvasWin = null;
 
@@ -53,6 +56,32 @@
     }
   }
 
+  function previewPost(msg) {
+    const payload = Object.assign(
+      { id: "p" + ++seq + "-" + Date.now(), ts: Date.now() },
+      msg
+    );
+    if (previewBus) {
+      try {
+        previewBus.postMessage(payload);
+      } catch (e) {
+        /* ignore */
+      }
+    }
+    return payload;
+  }
+
+  function onPreviewMessage(fn) {
+    if (!previewBus) return;
+    previewBus.addEventListener("message", (e) => {
+      const data = e.data;
+      if (!data || !data.id) return;
+      if (seen.has(data.id)) return;
+      seen.add(data.id);
+      fn(data);
+    });
+  }
+
   function invoke(cmd, args) {
     if (isTauri()) {
       return window.__TAURI__.core.invoke(cmd, args || {});
@@ -86,6 +115,23 @@
     }
   }
 
+  async function closeCanvas() {
+    post({ type: "CANVAS_CLOSE" });
+    try {
+      return await invoke("close_canvas");
+    } catch (e) {
+      if (canvasWin && !canvasWin.closed) {
+        try {
+          canvasWin.close();
+        } catch (err) {
+          /* ignore */
+        }
+      }
+      canvasWin = null;
+      return true;
+    }
+  }
+
   async function canvasStatus() {
     try {
       return await invoke("canvas_status");
@@ -97,10 +143,14 @@
   window.SP = window.SP || {};
   window.SP.comms = {
     CHANNEL,
+    PREVIEW_CHANNEL,
     post,
     onMessage,
+    previewPost,
+    onPreviewMessage,
     invoke,
     openCanvas,
+    closeCanvas,
     canvasStatus,
     isTauri
   };

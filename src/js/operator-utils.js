@@ -147,7 +147,6 @@
     op.$("set-margin-val").textContent = s.canvas.margin + "px";
     op.$("set-text-color").value = s.canvas.color || "#f4f6fb";
     op.$("set-canvas-bg").value = s.canvas.background || "#0b0c0f";
-    op.$("set-upnext").checked = !!s.showUpNext;
     op.$("set-animations").checked = !!s.animations;
     markSwatches();
     renderLogoPreview();
@@ -188,7 +187,6 @@
           color,
           background
         },
-        showUpNext: op.$("set-upnext").checked,
         animations: op.$("set-animations").checked
       },
       true

@@ -107,7 +107,6 @@
         (song.sections || []).length +
         " sections</div></div>" +
         '<div class="actions">' +
-        '<button class="icon-btn" data-act="send" title="Send to canvas" data-icon="send"></button>' +
         '<button class="icon-btn" data-act="add" title="Add to service plan" data-icon="playlist-add"></button>' +
         '<button class="icon-btn" data-act="edit" title="Edit song" data-icon="pencil"></button>' +
         '<button class="icon-btn" data-act="del" title="Delete song" data-icon="trash"></button>' +
@@ -138,8 +137,7 @@
         return;
       }
       const act = actEl.dataset.act;
-      if (act === "send") sendSongAdhoc(song, 0);
-      else if (act === "add") addSongToService(song);
+      if (act === "add") addSongToService(song);
       else if (act === "edit") openSongModal(song, "library");
       else if (act === "del") deleteSong(song);
     });
@@ -153,12 +151,7 @@
   }
 
   function selectSongForProjection(song, sectionIndex) {
-    state.selectedIndex = -1;
-    state.songSectionIndex = sectionIndex;
-    state.activeSong = { song, sectionIndex, serviceIndex: -1 };
-    state.displayMode = "content";
-    op.renderNowShowing({ kind: "song", song, sectionIndex });
-    op.renderPreview("LYRIC", song.title, sectionText(song, sectionIndex));
+    sendSongAdhoc(song, sectionIndex);
   }
 
   function buildStyling(s) {
@@ -175,18 +168,15 @@
   }
 
   function sendSongAdhoc(song, i) {
-    const sections = song.sections || [];
-    const nextSec = sections[i + 1];
-    const nextText = nextSec ? "Next: " + (nextSec.label || "Section " + (i + 2)) : null;
     const payload = {
       type: "RENDER",
       contentType: "LYRIC",
       title: song.title,
       mainText: sectionText(song, i),
-      nextText,
       styling: buildStyling(op.currentSettings())
     };
     state.activeSong = { song, sectionIndex: i, serviceIndex: -1 };
+    state.activeScripture = null;
     op.postRender(payload, { kind: "song", song, sectionIndex: i });
   }
 
@@ -284,16 +274,18 @@
       op.toast("No verses found for that reference", "err");
       return;
     }
-    const ref = refString(res);
-    const payload = {
-      type: "RENDER",
-      contentType: "SCRIPTURE",
-      title: ref,
-      mainText: res.verses.map((v) => v.text).join("\n"),
-      nextText: null,
-      styling: buildStyling(op.currentSettings())
-    };
-    op.postRender(payload, { kind: "scripture", data: res, ref });
+    const ok = await op.showScripture({
+      translation: res.translation,
+      book: Number(res.book),
+      chapter: Number(res.chapter),
+      verse: Number(res.from),
+      serviceIndex: -1
+    });
+    if (!ok) {
+      op.toast("No verses found for that reference", "err");
+      return;
+    }
+    op.commitPreview();
   }
 
   function scriptureAddToService() {
@@ -333,6 +325,13 @@
       const line = document.createElement("div");
       line.innerHTML = '<span class="ref">' + v.verse + "</span> " + esc(v.text);
       out.appendChild(line);
+    });
+    await op.showScripture({
+      translation: res.translation,
+      book: Number(res.book),
+      chapter: Number(res.chapter),
+      verse: Number(res.from),
+      serviceIndex: -1
     });
   }
 

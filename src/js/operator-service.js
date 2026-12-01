@@ -4,146 +4,67 @@
   const op = window.SP.op;
   const state = op.state;
   let dragIdx = null;
-  let previewTickId = null;
 
-  /* ---------- Preview zone (content + widgets) ---------- */
+  /* ---------- Preview zone (exact scaled canvas replica) ---------- */
 
-  function stopPreviewTick() {
-    if (previewTickId) window.clearInterval(previewTickId);
-    previewTickId = null;
-  }
+  const previewSize = { width: 1280, height: 720 };
 
-  function setPreviewNum(el, part, val) {
-    const n = el.querySelector('.flip-card__num[data-p="' + part + '"]');
-    if (!n || n.textContent === val) return;
-    n.textContent = val;
-    const card = n.closest(".flip-card");
-    if (card) {
-      card.classList.remove("flip");
-      void card.offsetWidth;
-      card.classList.add("flip");
+  function mountPreview() {
+    const wrap = op.$("preview");
+    if (!wrap) return;
+    if (!op.$("preview-frame")) {
+      wrap.innerHTML =
+        '<iframe id="preview-frame" class="preview-frame" src="canvas.html?preview=1" title="Canvas preview"></iframe>';
     }
+    layoutPreview();
   }
 
-  function miniClockMarkup() {
-    return (
-      '<div class="preview-widget">' +
-      '<div class="flipclock flipclock--mini">' +
-      '<div class="flip-card"><span class="flip-card__num" data-p="pch">00</span><div class="flip-card__seam"></div><span class="flip-card__ampm" data-p="pampm">AM</span></div>' +
-      '<div class="flip-card"><span class="flip-card__num" data-p="pcm">00</span><div class="flip-card__seam"></div></div>' +
-      "</div></div>"
-    );
+  function setCanvasSize(width, height) {
+    if (!width || !height) return;
+    previewSize.width = Math.round(width);
+    previewSize.height = Math.round(height);
+    layoutPreview();
   }
 
-  function miniTimerMarkup() {
-    return (
-      '<div class="preview-widget">' +
-      '<div class="flipclock flipclock--mini">' +
-      '<div class="flip-card"><span class="flip-card__num" data-p="pth">00</span><div class="flip-card__seam"></div></div>' +
-      '<div class="flip-card"><span class="flip-card__num" data-p="ptm">00</span><div class="flip-card__seam"></div></div>' +
-      "</div>" +
-      '<div class="flipclock__label" data-p="plabel">Timer</div>' +
-      "</div>"
-    );
+  function layoutPreview() {
+    const wrap = op.$("preview");
+    const frame = op.$("preview-frame");
+    if (!wrap || !frame) return;
+    wrap.style.aspectRatio = previewSize.width + " / " + previewSize.height;
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    if (!w || !h) return;
+    const scale = Math.min(w / previewSize.width, h / previewSize.height);
+    frame.style.width = previewSize.width + "px";
+    frame.style.height = previewSize.height + "px";
+    frame.style.transform = "scale(" + scale + ")";
   }
 
-  function renderContentPreview(el, title, text, type) {
-    el.dataset.mode = "content";
-    const c = op.currentSettings().canvas || {};
-    const showTitle = !!title && type !== "LYRIC";
-    const pvFs = Math.round(Number(c.fontSize) || 96);
-    const style =
-      "--pv-fs:" +
-      pvFs +
-      ";--pv-lh:" +
-      (c.lineHeight || 1.3) +
-      ";--pv-align:" +
-      (c.alignment || "center") +
-      ";--pv-fw:" +
-      (c.fontWeight || 700) +
-      ";--pv-color:" +
-      (c.color || "#f4f6fb") +
-      ";--pv-margin:" +
-      (Number(c.margin) || 48);
-    el.innerHTML =
-      '<div class="preview-slide" style="' +
-      style +
-      '">' +
-      (showTitle ? '<span class="preview-title">' + op.esc(title) + "</span>" : "") +
-      '<span class="preview-text">' +
-      op.esc(text) +
-      "</span></div>";
+  function pushPreviewSettings() {
+    SP.comms.previewPost({ type: "SETTINGS", settings: op.currentSettings() });
   }
 
-  function renderClockPreview(el) {
-    if (el.dataset.mode !== "clock") {
-      el.dataset.mode = "clock";
-      el.innerHTML = miniClockMarkup();
-    }
-    const tick = () => {
-      const now = new Date();
-      let h = now.getHours();
-      const ampm = h >= 12 ? "PM" : "AM";
-      h = h % 12 || 12;
-      setPreviewNum(el, "pch", String(h).padStart(2, "0"));
-      setPreviewNum(el, "pcm", String(now.getMinutes()).padStart(2, "0"));
-      const ap = el.querySelector('[data-p="pampm"]');
-      if (ap) ap.textContent = ampm;
-    };
-    tick();
-    stopPreviewTick();
-    previewTickId = window.setInterval(tick, 1000);
-  }
-
-  function renderTimerPreview(el) {
-    if (el.dataset.mode !== "timer") {
-      el.dataset.mode = "timer";
-      el.innerHTML = miniTimerMarkup();
-    }
-    const label = el.querySelector('[data-p="plabel"]');
-    if (label) label.textContent = state.timer.label || "Timer";
-    const tick = () => {
-      const remain = Math.max(0, Math.ceil((state.timer.end - Date.now()) / 1000));
-      setPreviewNum(el, "pth", String(Math.floor(remain / 60)).padStart(2, "0"));
-      setPreviewNum(el, "ptm", String(remain % 60).padStart(2, "0"));
-    };
-    tick();
-    stopPreviewTick();
-    previewTickId = window.setInterval(tick, 1000);
+  function previewStateResponse() {
+    SP.comms.previewPost({
+      type: "STATE_RESPONSE",
+      mode: "content",
+      settings: op.currentSettings(),
+      logo: state.logo,
+      current: state.preview ? state.preview.payload : null
+    });
   }
 
   function updatePreviewZone() {
-    const el = op.$("preview");
-    const cfg = op.currentSettings().canvas || {};
-    el.style.background = cfg.background || "#0b0c0f";
-    if (state.displayMode === "timer" && state.timer.active) {
-      renderTimerPreview(el);
-      return;
-    }
-    if (state.displayMode === "clock") {
-      renderClockPreview(el);
-      return;
-    }
-    stopPreviewTick();
-    if (state.preview && state.preview.text) {
-      renderContentPreview(el, state.preview.title, state.preview.text, state.preview.type);
-    } else {
-      el.dataset.mode = "";
-      el.innerHTML = '<span class="preview-logo">Nothing projected yet. Select or send content.</span>';
-    }
+    layoutPreview();
   }
 
-  function renderPreview(type, title, text) {
-    state.preview = { title, text, type };
-    updatePreviewZone();
+  function renderPreview() {
+    /* Staging is driven by postRender; kept for compatibility. */
   }
 
   function scrollLyrics(dir) {
     SP.comms.post({ type: "SCROLL", dir });
-    const el = op.$("preview");
-    if (el && el.scrollHeight > el.clientHeight) {
-      el.scrollBy({ top: dir * Math.round(el.clientHeight * 0.4), behavior: "smooth" });
-    }
+    SP.comms.previewPost({ type: "SCROLL", dir });
   }
 
   /* ---------- Now Showing ---------- */
@@ -184,27 +105,41 @@
   /* ---------- Send ---------- */
 
   function postRender(payload, ctx) {
+    state.preview = { payload, ctx };
+    renderNowShowing(ctx);
+    SP.comms.previewPost(payload);
+    if (op.updateShortcutLabels) op.updateShortcutLabels();
+  }
+
+  function commitPreview(silent) {
+    if (!state.preview) {
+      if (!silent) op.toast("Nothing in the preview. Select or preview content first.", "err");
+      return;
+    }
+    const payload = state.preview.payload;
+    SP.comms.post(payload);
     state.lastSent = {
       contentType: payload.contentType,
       title: payload.title,
       mainText: payload.mainText,
       nextText: payload.nextText,
-      ctx
+      ctx: state.preview.ctx
     };
-    state.preview = { title: payload.title, text: payload.mainText, type: payload.contentType };
     state.displayMode = "content";
     state.canvasShown = true;
     if (op.currentSettings().showClock) {
       op.saveSettings({ showClock: false }, false);
       op.updateClockButtonLabel();
     }
-    SP.comms.post(payload);
-    renderNowShowing(ctx);
-    updatePreviewZone();
     op.updateLiveButton();
-    if (op.currentSettings().showUpNext && payload.nextText) {
-      SP.comms.post({ type: "UP_NEXT", text: payload.nextText });
-    }
+    if (!silent) op.toast("Sent to Canvas", "ok");
+  }
+
+  function clearPreview() {
+    state.preview = null;
+    SP.comms.previewPost({ type: "CLEAR" });
+    renderNowShowing(null);
+    op.toast("Preview cleared", "ok");
   }
 
   /* ---------- Service plan (setlist) ---------- */
@@ -339,20 +274,16 @@
       };
       const songLike = { id: item.songId, title: item.title, artist: item.artist, sections };
       state.activeSong = { song: songLike, sectionIndex: sectionIndex || 0, serviceIndex: state.selectedIndex };
+      state.activeScripture = null;
       postRender(payload, { kind: "song", song: songLike, sectionIndex: sectionIndex || 0 });
     } else if (item.type === "scripture") {
-      const payload = {
-        type: "RENDER",
-        contentType: "SCRIPTURE",
-        title: item.title,
-        mainText: (item.verses || []).join("\n"),
-        nextText: null,
-        styling: op.buildStyling(s)
-      };
-      postRender(payload, {
-        kind: "scripture",
-        ref: item.title,
-        data: { verses: (item.verses || []).map((t) => ({ text: t })) }
+      showScripture({
+        translation: item.translation,
+        book: item.book,
+        chapter: item.chapter,
+        verse: item.from,
+        serviceIndex: state.selectedIndex,
+        fallbackVerses: item.verses
       });
     } else if (item.type === "announcement") {
       const payload = {
@@ -367,33 +298,122 @@
     }
   }
 
+  function isLiveSong(song) {
+    if (!state.canvasShown || !state.lastSent) return false;
+    const ctx = state.lastSent.ctx;
+    if (!ctx || ctx.kind !== "song" || !ctx.song) return false;
+    const live = ctx.song;
+    return (
+      (live.id != null && song.id != null && live.id === song.id) ||
+      (!!live.title && !!song.title && live.title === song.title)
+    );
+  }
+
   function cycleSection(dir) {
     const a = state.activeSong;
     if (!a || !a.song) return false;
     const sections = a.song.sections || [];
     if (sections.length < 2) return false;
+    const targetSong = a.song;
+    const wasLive = isLiveSong(targetSong);
     const idx = (a.sectionIndex + dir + sections.length) % sections.length;
     a.sectionIndex = idx;
     state.songSectionIndex = idx;
     if (a.serviceIndex >= 0 && state.service.items[a.serviceIndex]) {
       sendServiceItem(state.service.items[a.serviceIndex], idx);
     } else {
-      op.sendSongAdhoc(a.song, idx);
+      op.sendSongAdhoc(targetSong, idx);
     }
+    if (wasLive) commitPreview(true);
+    return true;
+  }
+
+async function showScripture(opts) {
+    const translation = opts.translation;
+    const book = opts.book;
+    const chapter = opts.chapter;
+    let rows = [];
+    try {
+      rows = await SP.store.getVerses(translation, book, chapter);
+    } catch (e) {
+      rows = [];
+    }
+    let verses;
+    if (rows && rows.length) {
+      verses = rows.map((r) => ({ verse: Number(r.verse), text: r.text }));
+    } else if (opts.fallbackVerses && opts.fallbackVerses.length) {
+      verses = opts.fallbackVerses.map((t, i) => ({ verse: i + 1, text: t }));
+    } else {
+      return false;
+    }
+    let idx = 0;
+    if (opts.verse != null) {
+      const found = verses.findIndex((v) => v.verse === Number(opts.verse));
+      if (found >= 0) idx = found;
+    }
+    state.activeScripture = {
+      translation,
+      book,
+      chapter: Number(chapter),
+      verses,
+      index: idx,
+      serviceIndex: opts.serviceIndex != null ? opts.serviceIndex : -1
+    };
+    state.activeSong = null;
+    renderScriptureVerse();
+    return true;
+  }
+
+  function scriptureRef(scr) {
+    const v = scr.verses[scr.index] || {};
+    const bookName = (SP.store.BOOKS && SP.store.BOOKS[Number(scr.book) - 1]) || scr.book || "";
+    return bookName + " " + scr.chapter + ":" + (v.verse != null ? v.verse : "");
+  }
+
+  function renderScriptureVerse() {
+    const scr = state.activeScripture;
+    if (!scr) return;
+    const v = scr.verses[scr.index];
+    if (!v) return;
+    const ref = scriptureRef(scr);
+    const payload = {
+      type: "RENDER",
+      contentType: "SCRIPTURE",
+      title: ref,
+      mainText: v.text,
+      styling: op.buildStyling(op.currentSettings())
+    };
+    postRender(payload, { kind: "scripture", ref, data: { verses: [{ text: v.text }], verse: v.verse } });
+  }
+
+  async function cycleVerse(dir) {
+    const scr = state.activeScripture;
+    if (!scr || !scr.verses.length) return false;
+    const wasLive = state.canvasShown && state.lastSent && state.lastSent.contentType === "SCRIPTURE";
+    const idx = scr.index + dir;
+    if (idx < 0 || idx >= scr.verses.length) {
+      const nextChapter = Number(scr.chapter) + dir;
+      if (nextChapter < 1) return false;
+      let rows = [];
+      try {
+        rows = await SP.store.getVerses(scr.translation, scr.book, nextChapter);
+      } catch (e) {
+        rows = [];
+      }
+      if (!rows.length) return false;
+      scr.chapter = nextChapter;
+      scr.verses = rows.map((r) => ({ verse: Number(r.verse), text: r.text }));
+      scr.index = dir > 0 ? 0 : scr.verses.length - 1;
+    } else {
+      scr.index = idx;
+    }
+    renderScriptureVerse();
+    if (wasLive) commitPreview(true);
     return true;
   }
 
   function renderUpNext() {
-    const idx =
-      state.selectedIndex >= 0 && state.selectedIndex < state.service.items.length - 1
-        ? state.selectedIndex + 1
-        : state.service.items.length
-          ? 0
-          : -1;
-    const next = idx >= 0 ? state.service.items[idx] : null;
-    const line = next ? next.title + (next.subtitle ? " - " + next.subtitle : "") : "Nothing queued";
-    op.$("upnext-line").textContent = line;
-    op.$("upnext-detail").textContent = line;
+    /* Up Next removed. */
   }
 
   function editServiceItem(idx) {
@@ -453,15 +473,32 @@
 
   bindSetlistDelegation();
 
+  mountPreview();
+  window.addEventListener("resize", layoutPreview);
+  if (typeof ResizeObserver !== "undefined" && op.$("preview")) {
+    new ResizeObserver(layoutPreview).observe(op.$("preview"));
+  }
+  SP.comms.onPreviewMessage((msg) => {
+    if (msg.type === "HELLO" || msg.type === "STATE_REQUEST") previewStateResponse();
+  });
+
   Object.assign(window.SP.op, {
     postRender,
+    commitPreview,
+    clearPreview,
+    pushPreviewSettings,
     renderPreview,
     updatePreviewZone,
+    mountPreview,
+    setCanvasSize,
+    layoutPreview,
     renderNowShowing,
     renderSetlist,
     selectServiceItem,
     sendServiceItem,
     cycleSection,
+    showScripture,
+    cycleVerse,
     scrollLyrics,
     renderUpNext,
     editServiceItem,

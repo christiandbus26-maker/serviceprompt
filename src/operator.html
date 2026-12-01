@@ -23,17 +23,15 @@
 
   <div class="toolbar">
     <div class="toolbar-left">
-      <button id="btn-go-live" class="btn btn-primary btn-lg"><span id="go-live-icon" data-icon="player-play"></span><span id="go-live-label">Go Live</span></button>
-      <span id="live-badge" class="badge badge-offline"><span class="dot"></span><span id="live-label">Offline</span></span>
+      <button id="btn-send-canvas" class="btn btn-primary btn-lg"><span data-icon="send"></span> Send to Canvas</button>
+      <button id="btn-clear-canvas" class="btn btn-lg"><span data-icon="square"></span> Clear Canvas</button>
       <button id="btn-clear-preview" class="btn btn-lg"><span data-icon="eraser"></span> Clear Preview</button>
       <button id="btn-clock" class="btn btn-lg"><span data-icon="clock"></span> <span id="clock-label">Show Clock</span></button>
       <button id="btn-timer" class="btn btn-lg"><span data-icon="stopwatch"></span> <span id="timer-btn-label">Create Timer</span></button>
     </div>
     <div class="toolbar-right">
-      <div class="upnext-card card" id="toolbar-upnext">
-        <div class="panel-title"><span data-icon="chevron-right"></span> Up Next</div>
-        <div class="upnext-line" id="upnext-line">Nothing queued</div>
-      </div>
+      <span id="live-badge" class="badge badge-offline"><span class="dot"></span><span id="live-label">Offline</span></span>
+      <button id="btn-go-live" class="btn btn-primary btn-lg"><span id="go-live-icon" data-icon="player-play"></span><span id="go-live-label">Go Live</span></button>
     </div>
   </div>
 
@@ -49,7 +47,7 @@
 
       <div class="lib-search">
         <input id="lib-search" type="text" placeholder="Search songs" autocomplete="off" />
-        <span data-icon="search"></span>
+        <span class="icon" data-icon="search"></span>
       </div>
 
       <div id="lib-list" class="list"></div>
@@ -92,7 +90,7 @@
           <textarea id="note-text" placeholder="Type the announcement to project..."></textarea>
         </div>
         <div class="scripture-actions">
-          <button id="btn-note-send" class="btn btn-primary"><span data-icon="send"></span> Send to Canvas</button>
+          <button id="btn-note-send" class="btn btn-primary"><span data-icon="eye"></span> Preview</button>
           <button id="btn-note-add" class="btn"><span data-icon="playlist-add"></span> Add to Service</button>
         </div>
       </div>
@@ -116,9 +114,7 @@
     <section class="col col-center">
       <div class="card preview-card">
         <div class="panel-title"><span data-icon="eye"></span> Canvas Preview</div>
-        <div id="preview">
-          <span class="preview-logo">Nothing projected yet. Select or send content.</span>
-        </div>
+        <div id="preview"></div>
       </div>
 
       <div class="card setlist-card">
@@ -142,19 +138,14 @@
         </div>
       </div>
 
-      <div class="card upnext-card">
-        <div class="panel-title"><span data-icon="chevron-right"></span> Up Next</div>
-        <div class="upnext-line" id="upnext-detail">Nothing queued</div>
-      </div>
-
       <div class="card">
         <div class="panel-title"><span data-icon="keyboard"></span> Shortcuts</div>
         <div class="kbd-row"><span>Open help</span><span class="kbd">?</span></div>
-        <div class="kbd-row"><span>Go Live / Clear Canvas</span><span class="kbd">Ctrl + Enter</span></div>
-        <div class="kbd-row"><span>Send selected</span><span class="kbd">Enter</span></div>
-        <div class="kbd-row"><span>Scroll lyrics</span><span class="kbd">&uarr; &darr;</span></div>
-        <div class="kbd-row"><span>Cycle song section</span><span class="kbd">Left / Right</span></div>
-        <div class="kbd-row"><span>Clear canvas</span><span class="kbd">F5</span></div>
+        <div class="kbd-row"><span>Go Live / End Live</span><span class="kbd">Ctrl + Enter</span></div>
+        <div class="kbd-row"><span>Send to Canvas</span><span class="kbd">Enter</span></div>
+        <div class="kbd-row"><span id="sc-scroll">Scroll lyrics</span><span class="kbd">&uarr; &darr;</span></div>
+        <div class="kbd-row"><span id="sc-cycle">Cycle song section</span><span class="kbd">Left / Right</span></div>
+        <div class="kbd-row"><span>Clear Canvas</span><span class="kbd">F5</span></div>
         <div class="kbd-row"><span>Show clock</span><span class="kbd">C</span></div>
         <div class="kbd-row"><span>Close dialog</span><span class="kbd">Esc</span></div>
       </div>
@@ -327,13 +318,6 @@
           </div>
         </div>
         <div class="form-row">
-          <label>Canvas "Up Next" preview line</label>
-          <span class="switch">
-            <input type="checkbox" id="set-upnext" />
-            <span class="track"></span>
-          </span>
-        </div>
-        <div class="form-row">
           <label>Animations</label>
           <span class="switch">
             <input type="checkbox" id="set-animations" />
@@ -408,10 +392,10 @@
       <div class="modal-body">
         <div class="help-grid">
           <span class="kbd">?</span><span>Open this cheat sheet</span>
-          <span class="kbd">Ctrl + Enter</span><span>Go Live, or Clear the Canvas when content is showing</span>
-          <span class="kbd">Enter</span><span>Send selected service item to Canvas</span>
-          <span class="kbd">&uarr; / &darr;</span><span>Scroll lyrics that overflow the viewport</span>
-          <span class="kbd">&larr; / &rarr;</span><span>Cycle sections of the selected song</span>
+          <span class="kbd">Ctrl + Enter</span><span>Go Live / End Live (open or close the canvas)</span>
+          <span class="kbd">Enter</span><span>Send the Canvas Preview to the Canvas</span>
+          <span class="kbd">&uarr; / &darr;</span><span id="sc-help-scroll">Scroll lyrics that overflow the viewport</span>
+          <span class="kbd">&larr; / &rarr;</span><span id="sc-help-cycle">Cycle sections of the selected song</span>
           <span class="kbd">F5</span><span>Clear Canvas and show logo</span>
           <span class="kbd">C</span><span>Toggle the live clock</span>
           <span class="kbd">Esc</span><span>Close dialog</span>

@@ -103,8 +103,7 @@ body {
 }
 
 .logo,
-.watermark,
-.upnext {
+.watermark {
   pointer-events: none;
 }
 
@@ -160,28 +159,6 @@ body {
   opacity: 0;
 }
 
-.upnext {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: max(14px, 1.8vmin) max(24px, 4vmin);
-  text-align: center;
-  font-size: clamp(16px, 2.6vmin, 28px);
-  font-weight: 600;
-  color: var(--text-2);
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.45));
-  opacity: 0;
-  transition: opacity var(--speed-normal) var(--ease-fade);
-  pointer-events: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.upnext.show {
-  opacity: 1;
-}
-
 /* Fullscreen clock / timer widget */
 .widget {
   position: absolute;
@@ -216,8 +193,7 @@ body {
 /* Hide projected content while a widget is on screen. */
 #stage.has-widget .slide,
 #stage.has-widget .logo,
-#stage.has-widget .watermark,
-#stage.has-widget .upnext {
+#stage.has-widget .watermark {
   opacity: 0 !important;
   pointer-events: none;
 }

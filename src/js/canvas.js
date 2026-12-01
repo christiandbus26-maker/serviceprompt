@@ -1,6 +1,9 @@
 (function () {
   "use strict";
 
+  const PREVIEW = new URLSearchParams(window.location.search).get("preview") === "1";
+  const SOURCE = PREVIEW ? "preview" : "canvas";
+
   const $ = (id) => document.getElementById(id);
   const stage = $("stage");
   let slideOld = $("slide-old");
@@ -8,18 +11,17 @@
   const logo = $("logo");
   const logoImg = $("logo-img");
   const watermark = $("watermark");
-  const upnextEl = $("upnext");
   const widget = $("widget");
   const widgetClock = $("widget-clock");
   const widgetTimer = $("widget-timer");
   const widgetTimerLabel = $("widget-timer-label");
 
   let active = null;
-  let lastNextText = null;
   let widgetMode = "none";
   let clockTickId = null;
   let timerId = null;
   let timerEnd = null;
+  let heartbeatId = null;
 
   const DEFAULTS = SP.settings.DEFAULTS;
   let settings = JSON.parse(JSON.stringify(DEFAULTS));
@@ -89,6 +91,24 @@
     if (!el || el.scrollHeight <= el.clientHeight) return;
     const step = amount || Math.round(el.clientHeight * 0.35);
     el.scrollBy({ top: dir * step, behavior: "smooth" });
+  }
+
+  function applyScrollRatio(ratio) {
+    const el = activeSlideEl();
+    if (!el) return;
+    const max = el.scrollHeight - el.clientHeight;
+    if (max <= 0) return;
+    el.scrollTop = Math.max(0, Math.min(1, Number(ratio) || 0)) * max;
+  }
+
+  function broadcastScrollRatio() {
+    const el = activeSlideEl();
+    if (!el) return;
+    const max = el.scrollHeight - el.clientHeight;
+    if (max <= 0) return;
+    const msg = { type: "SCROLL_SYNC", ratio: el.scrollTop / max };
+    if (PREVIEW) SP.comms.post(msg);
+    else SP.comms.previewPost(msg);
   }
 
   function showLogo(show) {
@@ -178,40 +198,39 @@
     timerId = null;
   }
 
-  function applyUpNext() {
-    if (settings.showUpNext && lastNextText) {
-      upnextEl.textContent = lastNextText;
-      upnextEl.classList.add("show");
-    } else {
-      upnextEl.classList.remove("show");
-    }
-  }
-
   function handle(msg) {
     switch (msg.type) {
       case "RENDER": {
         renderMain(msg.mainText || "", msg.contentType === "LYRIC" ? "" : msg.title || "");
         showLogo(false);
-        lastNextText = msg.nextText || null;
-        applyUpNext();
         break;
       }
       case "SCROLL": {
         scrollActiveSlide(msg.dir || 1, msg.amount);
         break;
       }
-      case "UP_NEXT": {
-        lastNextText = msg.text || null;
-        applyUpNext();
+      case "SCROLL_SYNC": {
+        applyScrollRatio(msg.ratio);
+        break;
+      }
+      case "CANVAS_CLOSE": {
+        if (heartbeatId) {
+          window.clearInterval(heartbeatId);
+          heartbeatId = null;
+        }
+        SP.comms.post({ type: "GOODBYE", source: "canvas" });
+        try {
+          window.close();
+        } catch (e) {
+          /* ignore */
+        }
         break;
       }
       case "CLEAR": {
         setWidget("none");
         active = null;
-        lastNextText = null;
         slideOld.classList.remove("show");
         slideNew.classList.remove("show");
-        upnextEl.classList.remove("show");
         showLogo(true);
         break;
       }
@@ -235,7 +254,6 @@
       case "SETTINGS":
         applySettings(msg.settings);
         refreshActiveStyle();
-        applyUpNext();
         break;
       case "STATE_RESPONSE":
         applySettings(msg.settings);
@@ -249,11 +267,8 @@
             msg.current.contentType === "LYRIC" ? "" : msg.current.title || ""
           );
           showLogo(false);
-          lastNextText = msg.current.nextText || null;
-          applyUpNext();
         } else {
           setWidget("none");
-          lastNextText = null;
           showLogo(true);
         }
         break;
@@ -273,18 +288,54 @@
       /* ignore */
     }
 
-    SP.comms.onMessage(handle);
-    window.setTimeout(() => {
-      SP.comms.post({ type: "HELLO", source: "canvas" });
-      SP.comms.post({ type: "STATE_REQUEST" });
-    }, 300);
+    function reportSize() {
+      if (PREVIEW) return;
+      SP.comms.post({
+        type: "CANVAS_SIZE",
+        source: SOURCE,
+        width: window.innerWidth,
+        height: window.innerHeight
+      });
+    }
 
-    window.addEventListener(
-      "resize",
-      debounce(() => {
-        refreshActiveStyle();
-      }, 120)
-    );
+    if (PREVIEW) {
+      SP.comms.onPreviewMessage(handle);
+      const handshake = () => {
+        SP.comms.previewPost({ type: "HELLO", source: "preview" });
+        SP.comms.previewPost({ type: "STATE_REQUEST" });
+      };
+      window.setTimeout(handshake, 200);
+      window.addEventListener("load", handshake);
+    } else {
+      SP.comms.onMessage(handle);
+      window.setTimeout(() => {
+        SP.comms.post({ type: "HELLO", source: "canvas" });
+        SP.comms.post({ type: "STATE_REQUEST" });
+        reportSize();
+      }, 300);
+      window.addEventListener("load", reportSize);
+      window.addEventListener(
+        "resize",
+        debounce(reportSize, 120)
+      );
+      window.addEventListener("pagehide", () =>
+        SP.comms.post({ type: "GOODBYE", source: "canvas" })
+      );
+
+      heartbeatId = window.setInterval(
+        () => SP.comms.post({ type: "HEARTBEAT", source: "canvas" }),
+        2000
+      );
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          SP.comms.post({ type: "HELLO", source: "canvas" });
+          SP.comms.post({ type: "STATE_REQUEST" });
+          reportSize();
+        }
+      });
+    }
+
+    window.addEventListener("resize", debounce(refreshActiveStyle, 120));
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "ArrowDown" || e.key === "PageDown") {
@@ -303,6 +354,7 @@
         if (!el || el.scrollHeight <= el.clientHeight) return;
         e.preventDefault();
         el.scrollTop += e.deltaY;
+        broadcastScrollRatio();
       },
       { passive: false }
     );

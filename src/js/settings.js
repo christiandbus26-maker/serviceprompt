@@ -4,7 +4,6 @@
   const DEFAULTS = {
     accent: "#7c6fff",
     animations: true,
-    showUpNext: false,
     showClock: false,
     canvas: {
       fontFamily: "Montserrat",

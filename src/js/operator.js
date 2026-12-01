@@ -19,7 +19,9 @@
     selectedIndex: -1,
     songSectionIndex: 0,
     activeSong: null,
+    activeScripture: null,
     live: false,
+    lastBeat: 0,
     lastSent: null,
     preview: null,
     canvasShown: false,
@@ -103,51 +105,69 @@
   }
 
   async function refreshLive() {
+    const fresh = state.lastBeat > 0 && Date.now() - state.lastBeat < 6000;
     if (SP.comms.isTauri()) {
       try {
-        state.live = await SP.comms.canvasStatus();
+        state.live = (await SP.comms.canvasStatus()) || fresh;
       } catch (e) {
-        /* keep */
+        state.live = fresh;
       }
+    } else {
+      state.live = fresh;
     }
     updateLiveBadge();
+    updateLiveButton();
   }
 
   async function goLive() {
+    state.lastSent = null;
+    state.canvasShown = false;
+    state.displayMode = "content";
+    if (state.timer.active) {
+      if (state.timer.tickId) window.clearInterval(state.timer.tickId);
+      state.timer = { active: false, end: null, label: "", tickId: null };
+      updateTimerButton();
+    }
     await SP.comms.openCanvas();
     if (SP.comms.isTauri()) {
       state.live = await SP.comms.canvasStatus();
     } else {
       state.live = true;
     }
+    SP.comms.post({ type: "CLEAR" });
+    updateClockButtonLabel();
     updateLiveBadge();
     updateLiveButton();
   }
 
-  function canvasIsShowing() {
-    if (state.displayMode === "clock") return true;
-    if (state.timer.active) return true;
-    return state.canvasShown;
+  async function endLive() {
+    await SP.comms.closeCanvas();
+    state.live = false;
+    state.lastBeat = 0;
+    state.canvasShown = false;
+    updateLiveBadge();
+    updateLiveButton();
+    toast("Canvas closed", "ok");
   }
 
   function updateLiveButton() {
-    const showing = canvasIsShowing();
     const btn = $("btn-go-live");
     const label = $("go-live-label");
     const icon = $("go-live-icon");
-    btn.classList.toggle("btn-clear-canvas", showing);
-    const text = showing ? "Clear Canvas" : "Go Live";
+    const live = state.live;
+    btn.classList.toggle("btn-clear-canvas", live);
+    const text = live ? "End Live" : "Go Live";
     if (label.textContent !== text) label.textContent = text;
-    const name = showing ? "square" : "player-play";
+    const name = live ? "square" : "player-play";
     if (icon.getAttribute("data-icon") !== name) {
       icon.setAttribute("data-icon", name);
       SP.icons.inject(btn);
     }
   }
 
-  async function onGoLiveClick() {
-    if (canvasIsShowing()) clearCanvas();
-    else await goLive();
+  function onGoLiveClick() {
+    if (state.live) endLive();
+    else goLive();
   }
 
   /* ---------- Settings ---------- */
@@ -159,6 +179,7 @@
     if (broadcast) {
       SP.comms.post({ type: "SETTINGS", settings: s });
     }
+    if (SP.op.pushPreviewSettings) SP.op.pushPreviewSettings();
     SP.op.updatePreviewZone();
     return s;
   }
@@ -251,8 +272,6 @@
     state.canvasShown = false;
     state.lastSent = null;
     state.displayMode = "content";
-    SP.op.renderNowShowing(null);
-    SP.op.updatePreviewZone();
     updateTimerButton();
     updateClockButtonLabel();
     updateLiveButton();
@@ -263,11 +282,7 @@
     clearCanvas();
   }
 
-  function clearPreview() {
-    state.preview = null;
-    SP.op.updatePreviewZone();
-    toast("Preview cleared", "ok");
-  }
+  
 
   /* ---------- Hotkeys ---------- */
 
@@ -304,11 +319,8 @@
         e.preventDefault();
         onGoLiveClick();
       } else if (e.key === "Enter") {
-        if (state.selectedIndex >= 0 && state.service.items[state.selectedIndex]) {
-          SP.op.sendServiceItem(state.service.items[state.selectedIndex], 0);
-        } else if (state.service.items.length) {
-          SP.op.selectServiceItem(0);
-        }
+        e.preventDefault();
+        SP.op.commitPreview();
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
         SP.op.scrollLyrics(1);
@@ -317,12 +329,30 @@
         SP.op.scrollLyrics(-1);
       } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.preventDefault();
-        SP.op.cycleSection(e.key === "ArrowRight" ? 1 : -1);
+        const dir = e.key === "ArrowRight" ? 1 : -1;
+        if (isScriptureContext()) SP.op.cycleVerse(dir);
+        else SP.op.cycleSection(dir);
       }
     });
   }
 
   /* ---------- Tabs ---------- */
+
+  function isScriptureContext() {
+    return state.tab === "scripture";
+  }
+
+  function updateShortcutLabels() {
+    const scripture = isScriptureContext();
+    const scroll = $("sc-scroll");
+    const cycle = $("sc-cycle");
+    if (scroll) scroll.textContent = scripture ? "Scroll Scripture" : "Scroll lyrics";
+    if (cycle) cycle.textContent = scripture ? "Prev / Next Verse" : "Cycle song section";
+    const hs = $("sc-help-scroll");
+    const hc = $("sc-help-cycle");
+    if (hs) hs.textContent = scripture ? "Scroll scripture that overflows the viewport" : "Scroll lyrics that overflow the viewport";
+    if (hc) hc.textContent = scripture ? "Go to the previous / next verse" : "Cycle sections of the selected song";
+  }
 
   function switchTab(tab) {
     state.tab = tab;
@@ -330,33 +360,53 @@
       t.classList.toggle("active", t.dataset.tab === tab);
     });
     SP.op.renderTab(tab);
+    updateShortcutLabels();
   }
 
   /* ---------- Incoming ---------- */
 
+  function postStateResponse() {
+    SP.comms.post({
+      type: "STATE_RESPONSE",
+      mode: state.displayMode,
+      settings: currentSettings(),
+      logo: state.logo,
+      current:
+        state.lastSent && state.displayMode === "content"
+          ? {
+              type: "RENDER",
+              contentType: state.lastSent.contentType,
+              title: state.lastSent.title,
+              mainText: state.lastSent.mainText,
+              nextText: state.lastSent.nextText
+            }
+          : null
+    });
+  }
+
   function handleIncoming(msg) {
     if (msg.type === "HELLO" && msg.source === "canvas") {
+      state.lastBeat = Date.now();
       state.live = true;
       updateLiveBadge();
+      updateLiveButton();
+      reloadSettings().then(postStateResponse);
+    } else if (msg.type === "HEARTBEAT" && msg.source === "canvas") {
+      state.lastBeat = Date.now();
+      if (!state.live) {
+        state.live = true;
+        updateLiveBadge();
+        updateLiveButton();
+      }
+    } else if (msg.type === "GOODBYE" && msg.source === "canvas") {
+      state.lastBeat = 0;
+      state.live = false;
+      updateLiveBadge();
+      updateLiveButton();
+    } else if (msg.type === "CANVAS_SIZE" && msg.source === "canvas") {
+      if (SP.op.setCanvasSize) SP.op.setCanvasSize(msg.width, msg.height);
     } else if (msg.type === "STATE_REQUEST") {
-      reloadSettings().then(() => {
-        SP.comms.post({
-          type: "STATE_RESPONSE",
-          mode: state.displayMode,
-          settings: currentSettings(),
-          logo: state.logo,
-          current:
-            state.lastSent && state.displayMode === "content"
-              ? {
-                  type: "RENDER",
-                  contentType: state.lastSent.contentType,
-                  title: state.lastSent.title,
-                  mainText: state.lastSent.mainText,
-                  nextText: state.lastSent.nextText
-                }
-              : null
-        });
-      });
+      reloadSettings().then(postStateResponse);
     }
   }
 
@@ -401,6 +451,7 @@
     bindHotkeys();
     SP.icons.inject(document);
     SP.op.renderTab("songs");
+    updateShortcutLabels();
     SP.op.renderSetlist();
     SP.op.renderUpNext();
     SP.op.renderPlans();
@@ -421,13 +472,18 @@
     } catch (e) {
       /* ignore */
     }
+
+    postStateResponse();
+    if (SP.op.pushPreviewSettings) SP.op.pushPreviewSettings();
   }
 
   /* ---------- Events ---------- */
 
   function bindEvents() {
     $("btn-go-live").addEventListener("click", onGoLiveClick);
-    $("btn-clear-preview").addEventListener("click", clearPreview);
+    $("btn-send-canvas").addEventListener("click", () => SP.op.commitPreview());
+    $("btn-clear-canvas").addEventListener("click", clearCanvas);
+    $("btn-clear-preview").addEventListener("click", () => SP.op.clearPreview());
     $("btn-clock").addEventListener("click", toggleClock);
     $("btn-timer").addEventListener("click", toggleTimer);
     $("btn-timer-start").addEventListener("click", startTimer);
@@ -512,7 +568,7 @@
         SP.op.applySettingsFromControls();
       });
     });
-    ["set-font-family", "set-font-size", "set-line-height", "set-margin", "set-upnext", "set-animations"].forEach((id) => {
+    ["set-font-family", "set-font-size", "set-line-height", "set-margin", "set-animations"].forEach((id) => {
       const el = $(id);
       const evt = el.tagName === "INPUT" && el.type === "checkbox" ? "change" : "input";
       el.addEventListener(evt, () => SP.op.applySettingsFromControls());
@@ -544,6 +600,7 @@
     updateLiveBadge,
     refreshLive,
     switchTab,
+    updateShortcutLabels,
     goLive,
     updateLiveButton,
     clearCanvas,
@@ -552,8 +609,7 @@
     startTimer,
     stopTimer,
     updateTimerButton,
-    clearCanvasOnly,
-    clearPreview
+    clearCanvasOnly
   };
 
   if (document.readyState === "loading") {
