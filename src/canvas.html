@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-anim="on">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ServicePrompt - Canvas</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="stylesheet" href="css/flipclock.css" />
+  <link rel="stylesheet" href="css/canvas.css" />
+</head>
+<body>
+  <div id="stage">
+    <div id="slide-old" class="slide"></div>
+    <div id="slide-new" class="slide"></div>
+    <div id="logo" class="logo"><img id="logo-img" alt="Church logo" /></div>
+    <div id="watermark" class="watermark hidden">
+      <img src="assets/icon.svg" alt="" />
+      <span class="watermark-text">ServicePrompt</span>
+    </div>
+    <div id="upnext" class="upnext"></div>
+
+    <div id="widget" class="widget">
+      <div id="widget-clock" class="widget__clock flipclock">
+        <div class="flip-card">
+          <span class="flip-card__num" data-part="ch">00</span>
+          <div class="flip-card__seam"></div>
+          <span class="flip-card__ampm" data-part="ampm">AM</span>
+        </div>
+        <div class="flip-card">
+          <span class="flip-card__num" data-part="cm">00</span>
+          <div class="flip-card__seam"></div>
+        </div>
+      </div>
+      <div id="widget-timer" class="widget__timer">
+        <div class="flipclock">
+          <div class="flip-card">
+            <span class="flip-card__num" data-part="th">00</span>
+            <div class="flip-card__seam"></div>
+          </div>
+          <div class="flip-card">
+            <span class="flip-card__num" data-part="tm">00</span>
+            <div class="flip-card__seam"></div>
+          </div>
+        </div>
+        <div class="flipclock__label" id="widget-timer-label">Timer</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/dexie.min.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/comms.js"></script>
+  <script src="js/canvas.js"></script>
+</body>
+</html>

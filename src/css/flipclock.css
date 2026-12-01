@@ -1,0 +1,134 @@
+/* Flip clock and timer component (macOS world-clock style).
+   Shared by the Canvas display and the Operator preview. */
+
+.flipclock {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--flip-gap, clamp(12px, 2vmin, 28px));
+}
+
+.flipclock--stack {
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(22px, 3.6vmin, 48px);
+}
+
+.flip-card {
+  position: relative;
+  width: var(--flip-w, clamp(150px, 38vmin, 440px));
+  aspect-ratio: 1 / 1.02;
+  border-radius: calc(var(--flip-w, 200px) * 0.13);
+  background: linear-gradient(180deg, #26262b 0%, #1b1b1f 100%);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+  perspective: 900px;
+}
+
+.flip-card::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+
+.flip-card__num {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 4%;
+  font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: calc(var(--flip-w, 200px) * 0.62);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: #e9e9ee;
+  font-variant-numeric: tabular-nums;
+  transform-origin: center center;
+  backface-visibility: hidden;
+}
+
+.flip-card__seam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-1px);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0) 4%, rgba(0, 0, 0, 0.55) 14%, rgba(0, 0, 0, 0.55) 86%, rgba(0, 0, 0, 0) 96%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.flip-card__ampm {
+  position: absolute;
+  left: calc(var(--flip-w, 200px) * 0.09);
+  bottom: calc(var(--flip-w, 200px) * 0.07);
+  font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  font-size: calc(var(--flip-w, 200px) * 0.135);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #d7d7dd;
+  z-index: 3;
+}
+
+.flip-card.flip .flip-card__num {
+  animation: flip-card-in 250ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes flip-card-in {
+  from {
+    transform: rotateX(-74deg);
+    opacity: 0.35;
+  }
+  to {
+    transform: rotateX(0deg);
+    opacity: 1;
+  }
+}
+
+.flipclock__label {
+  font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-2, #c3cad9);
+  font-size: clamp(14px, 2.6vmin, 28px);
+  text-align: center;
+}
+
+/* Miniature variant for the Operator preview */
+.flipclock--mini {
+  --flip-w: clamp(40px, 8.6vmin, 66px);
+  --flip-gap: 8px;
+  gap: 8px;
+}
+.flipclock--mini.flipclock--stack {
+  gap: 10px;
+}
+.flipclock--mini .flip-card {
+  border-radius: 10px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.flipclock--mini .flip-card__num {
+  font-size: calc(var(--flip-w, 56px) * 0.6);
+}
+.flipclock--mini .flip-card__ampm {
+  font-size: calc(var(--flip-w, 56px) * 0.2);
+}
+.flipclock--mini .flipclock__label {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-card.flip .flip-card__num {
+    animation: none;
+  }
+}

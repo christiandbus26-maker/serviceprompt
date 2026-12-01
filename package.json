@@ -1,0 +1,19 @@
+{
+  "name": "serviceprompt",
+  "version": "0.1.0",
+  "description": "Offline church teleprompter with Operator control deck and Canvas live display",
+  "private": true,
+  "scripts": {
+    "dev": "node server.js",
+    "tauri": "tauri",
+    "sync-vendor": "node scripts/sync-vendor.js",
+    "postinstall": "node scripts/sync-vendor.js"
+  },
+  "devDependencies": {
+    "@fontsource/montserrat": "^5.1.0",
+    "@tabler/icons": "^3.54.0",
+    "@tauri-apps/cli": "^2.0.0",
+    "dexie": "^4.0.0",
+    "jquery": "^3.7.1"
+  }
+}

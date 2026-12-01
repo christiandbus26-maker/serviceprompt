@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-anim="on">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ServicePrompt - Operator</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/flipclock.css" />
+  <link rel="stylesheet" href="css/operator.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img class="brand-logo" src="assets/icon.svg" alt="ServicePrompt" />
+      <span class="brand-name">ServicePrompt</span>
+    </div>
+    <div class="header-right">
+      <button id="btn-help" class="icon-btn" title="Help (?)" data-icon="help-circle"></button>
+      <button id="btn-settings" class="icon-btn" title="Settings" data-icon="settings"></button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <button id="btn-go-live" class="btn btn-primary btn-lg"><span id="go-live-icon" data-icon="player-play"></span><span id="go-live-label">Go Live</span></button>
+      <span id="live-badge" class="badge badge-offline"><span class="dot"></span><span id="live-label">Offline</span></span>
+      <button id="btn-clear-preview" class="btn btn-lg"><span data-icon="eraser"></span> Clear Preview</button>
+      <button id="btn-clock" class="btn btn-lg"><span data-icon="clock"></span> <span id="clock-label">Show Clock</span></button>
+      <button id="btn-timer" class="btn btn-lg"><span data-icon="stopwatch"></span> <span id="timer-btn-label">Create Timer</span></button>
+    </div>
+    <div class="toolbar-right">
+      <div class="upnext-card card" id="toolbar-upnext">
+        <div class="panel-title"><span data-icon="chevron-right"></span> Up Next</div>
+        <div class="upnext-line" id="upnext-line">Nothing queued</div>
+      </div>
+    </div>
+  </div>
+
+  <main class="app-main">
+    <section class="col col-left card">
+      <div class="panel-title"><span data-icon="music"></span> Library</div>
+      <div class="tabs" style="margin:10px 12px 0">
+        <button class="tab active" data-tab="songs"><span data-icon="music"></span> Songs</button>
+        <button class="tab" data-tab="scripture"><span data-icon="book"></span> Scripture</button>
+        <button class="tab" data-tab="notes"><span data-icon="speakerphone"></span> Notes</button>
+        <button class="tab" data-tab="plans"><span data-icon="list-check"></span> Plans</button>
+      </div>
+
+      <div class="lib-search">
+        <input id="lib-search" type="text" placeholder="Search songs" autocomplete="off" />
+        <span data-icon="search"></span>
+      </div>
+
+      <div id="lib-list" class="list"></div>
+
+      <div id="scripture-pick" class="scripture-pick" style="display:none">
+        <div class="row">
+          <div>
+            <label for="translation-select">Translation</label>
+            <select id="translation-select" style="width:100%"></select>
+          </div>
+          <div>
+            <label for="book-select">Book</label>
+            <select id="book-select" style="width:100%"></select>
+          </div>
+        </div>
+        <div class="row three">
+          <div>
+            <label for="chapter-input">Chapter</label>
+            <input id="chapter-input" type="number" min="1" value="1" style="width:100%" />
+          </div>
+          <div>
+            <label for="verse-from">From verse</label>
+            <input id="verse-from" type="number" min="1" value="1" style="width:100%" />
+          </div>
+          <div>
+            <label for="verse-to">To verse</label>
+            <input id="verse-to" type="number" min="1" value="1" style="width:100%" />
+          </div>
+        </div>
+        <div class="scripture-actions">
+          <button id="btn-scripture-preview" class="btn"><span data-icon="eye"></span> Preview</button>
+          <button id="btn-scripture-send" class="btn btn-primary"><span data-icon="send"></span> Send</button>
+        </div>
+        <div class="scripture-results" id="scripture-results"></div>
+      </div>
+
+      <div id="note-editor" class="note-editor" style="display:none">
+        <div class="form-row" style="margin-bottom:0">
+          <label for="note-text">Announcement text</label>
+          <textarea id="note-text" placeholder="Type the announcement to project..."></textarea>
+        </div>
+        <div class="scripture-actions">
+          <button id="btn-note-send" class="btn btn-primary"><span data-icon="send"></span> Send to Canvas</button>
+          <button id="btn-note-add" class="btn"><span data-icon="playlist-add"></span> Add to Service</button>
+        </div>
+      </div>
+
+      <div id="plans-pane" style="display:none">
+        <div class="plans-actions">
+          <button id="btn-new-plan" class="btn btn-sm"><span data-icon="plus"></span> New</button>
+          <button id="btn-import-plan" class="btn btn-sm"><span data-icon="upload"></span> Import</button>
+          <button id="btn-export-plans" class="btn btn-sm"><span data-icon="download"></span> Export</button>
+        </div>
+        <div id="plans-list" class="list"></div>
+      </div>
+
+      <div class="col-footer">
+        <button id="btn-new-item" class="btn btn-ghost"><span data-icon="plus"></span><span class="btn-label">New</span></button>
+        <button id="btn-import-item" class="btn btn-ghost"><span data-icon="upload"></span><span class="btn-label">Import</span></button>
+        <button id="btn-export-item" class="btn btn-ghost"><span data-icon="download"></span><span class="btn-label">Export</span></button>
+      </div>
+    </section>
+
+    <section class="col col-center">
+      <div class="card preview-card">
+        <div class="panel-title"><span data-icon="eye"></span> Canvas Preview</div>
+        <div id="preview">
+          <span class="preview-logo">Nothing projected yet. Select or send content.</span>
+        </div>
+      </div>
+
+      <div class="card setlist-card">
+        <div class="panel-title"><span data-icon="list"></span> Service Plan</div>
+        <div class="setlist-head">
+          <input id="service-name-input" type="text" placeholder="Untitled service" value="Today's Service" autocomplete="off" />
+          <button id="btn-save-service" class="btn btn-sm btn-primary"><span data-icon="device-floppy"></span> Save</button>
+          <button id="btn-new-service" class="btn btn-sm btn-ghost" title="New service plan"><span data-icon="plus"></span></button>
+        </div>
+        <div id="setlist" class="list"></div>
+      </div>
+    </section>
+
+    <section class="col col-right">
+      <div class="card proj-card">
+        <div class="panel-title"><span data-icon="device-desktop"></span> Now Showing</div>
+        <div class="now-showing">
+          <div id="now-ref" class="now-ref">Nothing on canvas</div>
+          <div id="now-text" class="now-text">Send content from the library or service plan to display it here and on the live canvas.</div>
+          <div class="section-chips" id="now-chips"></div>
+        </div>
+      </div>
+
+      <div class="card upnext-card">
+        <div class="panel-title"><span data-icon="chevron-right"></span> Up Next</div>
+        <div class="upnext-line" id="upnext-detail">Nothing queued</div>
+      </div>
+
+      <div class="card">
+        <div class="panel-title"><span data-icon="keyboard"></span> Shortcuts</div>
+        <div class="kbd-row"><span>Open help</span><span class="kbd">?</span></div>
+        <div class="kbd-row"><span>Go Live / Clear Canvas</span><span class="kbd">Ctrl + Enter</span></div>
+        <div class="kbd-row"><span>Send selected</span><span class="kbd">Enter</span></div>
+        <div class="kbd-row"><span>Scroll lyrics</span><span class="kbd">&uarr; &darr;</span></div>
+        <div class="kbd-row"><span>Cycle song section</span><span class="kbd">Left / Right</span></div>
+        <div class="kbd-row"><span>Clear canvas</span><span class="kbd">F5</span></div>
+        <div class="kbd-row"><span>Show clock</span><span class="kbd">C</span></div>
+        <div class="kbd-row"><span>Close dialog</span><span class="kbd">Esc</span></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast-wrap" id="toast-wrap"></div>
+
+  <!-- Song editor modal -->
+  <div class="modal-overlay" id="song-modal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 id="song-modal-title">New Song</h2>
+        <button class="icon-btn" data-close data-icon="x"></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="song-title">Title</label>
+          <input id="song-title" type="text" autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label for="song-artist">Artist / Author</label>
+          <input id="song-artist" type="text" autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label>Sections</label>
+          <div class="sections-editor" id="sections-editor"></div>
+          <button id="btn-add-section" class="btn btn-ghost btn-sm"><span data-icon="plus"></span> Add section</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-song-service-only" class="btn" style="display:none">Service Only</button>
+        <button id="btn-song-save-new" class="btn">Save as New</button>
+        <button id="btn-song-save" class="btn btn-primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Timer modal -->
+  <div class="modal-overlay" id="timer-modal">
+    <div class="modal" role="dialog" aria-modal="true" style="max-width:420px">
+      <div class="modal-header">
+        <h2>Create Timer</h2>
+        <button class="icon-btn" data-close data-icon="x"></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="timer-label">Label</label>
+          <input id="timer-label" type="text" placeholder="e.g. Prayer, Break" autocomplete="off" />
+        </div>
+        <div class="form-grid">
+          <div class="form-row">
+            <label for="timer-minutes">Minutes</label>
+            <input id="timer-minutes" type="number" min="0" max="999" value="5" />
+          </div>
+          <div class="form-row">
+            <label for="timer-seconds">Seconds</label>
+            <input id="timer-seconds" type="number" min="0" max="59" value="0" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close>Cancel</button>
+        <button id="btn-timer-start" class="btn btn-primary">Start Timer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings modal -->
+  <div class="modal-overlay" id="settings-modal">
+    <div class="modal" role="dialog" aria-modal="true" style="max-width:640px">
+      <div class="modal-header">
+        <h2>Settings</h2>
+        <button class="icon-btn" data-close data-icon="x"></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label>Accent color</label>
+          <div class="color-input-row">
+            <input type="color" id="set-accent" />
+            <div class="accent-swatches" id="accent-swatches">
+              <button class="accent-swatch" data-accent="#7c6fff" style="background:#7c6fff"></button>
+              <button class="accent-swatch" data-accent="#3b82f6" style="background:#3b82f6"></button>
+              <button class="accent-swatch" data-accent="#06b6d4" style="background:#06b6d4"></button>
+              <button class="accent-swatch" data-accent="#10b981" style="background:#10b981"></button>
+              <button class="accent-swatch" data-accent="#f59e0b" style="background:#f59e0b"></button>
+              <button class="accent-swatch" data-accent="#ef4444" style="background:#ef4444"></button>
+              <button class="accent-swatch" data-accent="#ec4899" style="background:#ec4899"></button>
+              <button class="accent-swatch" data-accent="#a855f7" style="background:#a855f7"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Canvas font</label>
+          <select id="set-font-family">
+            <option value="Montserrat">Montserrat</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Arial">Arial</option>
+            <option value="Courier New">Courier New</option>
+          </select>
+        </div>
+        <div class="form-row slider-row">
+          <div class="slider-head"><span>Font size</span><span id="set-font-size-val"></span></div>
+          <input id="set-font-size" type="range" min="32" max="220" step="2" />
+        </div>
+        <div class="form-row">
+          <label>Text weight</label>
+          <div class="seg" id="set-weight">
+            <button data-weight="400">Regular</button>
+            <button data-weight="600">Semibold</button>
+            <button data-weight="700">Bold</button>
+            <button data-weight="800">Heavy</button>
+          </div>
+        </div>
+        <div class="form-row slider-row">
+          <div class="slider-head"><span>Line height</span><span id="set-line-height-val"></span></div>
+          <input id="set-line-height" type="range" min="10" max="20" step="1" />
+        </div>
+        <div class="form-row slider-row">
+          <div class="slider-head"><span>Text margin</span><span id="set-margin-val"></span></div>
+          <input id="set-margin" type="range" min="0" max="200" step="4" />
+        </div>
+        <div class="form-row">
+          <label>Alignment</label>
+          <div class="seg" id="set-alignment">
+            <button data-align="left"><span data-icon="align-left"></span> Left</button>
+            <button data-align="center"><span data-icon="align-center"></span> Center</button>
+            <button data-align="right"><span data-icon="align-right"></span> Right</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <label>Text color</label>
+          <div class="color-input-row">
+            <input type="color" id="set-text-color" />
+            <div class="accent-swatches" id="text-swatches">
+              <button class="accent-swatch" data-color="#f4f6fb" style="background:#f4f6fb"></button>
+              <button class="accent-swatch" data-color="#ffffff" style="background:#ffffff"></button>
+              <button class="accent-swatch" data-color="#ffe9a8" style="background:#ffe9a8"></button>
+              <button class="accent-swatch" data-color="#a7f3d0" style="background:#a7f3d0"></button>
+              <button class="accent-swatch" data-color="#bfdbfe" style="background:#bfdbfe"></button>
+              <button class="accent-swatch" data-color="#fecdd3" style="background:#fecdd3"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Canvas background</label>
+          <div class="color-input-row">
+            <input type="color" id="set-canvas-bg" />
+            <div class="accent-swatches" id="bg-swatches">
+              <button class="accent-swatch" data-bg="#0b0c0f" style="background:#0b0c0f"></button>
+              <button class="accent-swatch" data-bg="#000000" style="background:#000000"></button>
+              <button class="accent-swatch" data-bg="#101826" style="background:#101826"></button>
+              <button class="accent-swatch" data-bg="#1b1226" style="background:#1b1226"></button>
+              <button class="accent-swatch" data-bg="#0f1a14" style="background:#0f1a14"></button>
+              <button class="accent-swatch" data-bg="#1a0f12" style="background:#1a0f12"></button>
+              <button class="accent-swatch" data-bg="#f4f1ea" style="background:#f4f1ea"></button>
+              <button class="accent-swatch" data-bg="#ffffff" style="background:#ffffff"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Church logo</label>
+          <div class="logo-preview" id="logo-preview"><span class="empty-txt">No logo uploaded</span></div>
+          <div class="scripture-actions">
+            <button id="btn-logo-upload" class="btn"><span data-icon="photo"></span> Upload logo</button>
+            <button id="btn-logo-remove" class="btn btn-danger">Remove</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <label>Canvas "Up Next" preview line</label>
+          <span class="switch">
+            <input type="checkbox" id="set-upnext" />
+            <span class="track"></span>
+          </span>
+        </div>
+        <div class="form-row">
+          <label>Animations</label>
+          <span class="switch">
+            <input type="checkbox" id="set-animations" />
+            <span class="track"></span>
+          </span>
+          <span class="form-hint">Disable for instant slide cuts.</span>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between">
+        <div style="display:flex;gap:8px">
+          <button id="btn-backup-export" class="btn"><span data-icon="download"></span> Backup</button>
+          <button id="btn-backup-import" class="btn"><span data-icon="upload"></span> Restore</button>
+        </div>
+        <button class="btn btn-primary" data-close>Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Bible modal -->
+  <div class="modal-overlay" id="import-modal">
+    <div class="modal" role="dialog" aria-modal="true" style="max-width:460px">
+      <div class="modal-header">
+        <h2>Import Bible Translation</h2>
+        <button class="icon-btn" data-close data-icon="x"></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="import-code">Translation code</label>
+          <input id="import-code" type="text" placeholder="e.g. NLT" autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label for="import-name">Translation name</label>
+          <input id="import-name" type="text" placeholder="e.g. New Living Translation" autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label for="import-file">File (.json, .xml, .usfm, .sqlite, .db)</label>
+          <input id="import-file" type="text" readonly placeholder="No file selected" />
+        </div>
+        <p class="form-hint">Supported formats: getbible / flat verse JSON, Zefania or OSIS XML, USFM text, and common sqlite Bible databases.</p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-import-pick" class="btn"><span data-icon="folder-open"></span> Choose file</button>
+        <button id="btn-import-start" class="btn btn-primary">Import</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm modal -->
+  <div class="modal-overlay" id="confirm-modal">
+    <div class="modal" role="dialog" aria-modal="true" style="max-width:420px">
+      <div class="modal-header">
+        <h2 id="confirm-title">Confirm</h2>
+        <button class="icon-btn" data-close data-icon="x"></button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-message" style="font-size:14px; color:var(--text-1); line-height:1.5"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close>Cancel</button>
+        <button id="confirm-ok" class="btn btn-primary">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help modal -->
+  <div class="modal-overlay" id="help-modal">
+    <div class="modal" role="dialog" aria-modal="true" style="max-width:520px">
+      <div class="modal-header">
+        <h2>Keyboard Shortcuts</h2>
+        <button class="icon-btn" data-close data-icon="x"></button>
+      </div>
+      <div class="modal-body">
+        <div class="help-grid">
+          <span class="kbd">?</span><span>Open this cheat sheet</span>
+          <span class="kbd">Ctrl + Enter</span><span>Go Live, or Clear the Canvas when content is showing</span>
+          <span class="kbd">Enter</span><span>Send selected service item to Canvas</span>
+          <span class="kbd">&uarr; / &darr;</span><span>Scroll lyrics that overflow the viewport</span>
+          <span class="kbd">&larr; / &rarr;</span><span>Cycle sections of the selected song</span>
+          <span class="kbd">F5</span><span>Clear Canvas and show logo</span>
+          <span class="kbd">C</span><span>Toggle the live clock</span>
+          <span class="kbd">Esc</span><span>Close dialog</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/dexie.min.js"></script>
+  <script src="vendor/jquery.min.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/comms.js"></script>
+  <script src="js/bible-import.js"></script>
+  <script src="js/operator.js"></script>
+  <script src="js/operator-library.js"></script>
+  <script src="js/operator-service.js"></script>
+  <script src="js/operator-plans.js"></script>
+  <script src="js/operator-utils.js"></script>
+</body>
+</html>
