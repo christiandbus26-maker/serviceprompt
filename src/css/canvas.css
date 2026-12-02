@@ -74,6 +74,30 @@ body {
   transform: translateY(4px);
 }
 
+/* Transition when jumping between sections of one continuous song doc. */
+@keyframes section-swap {
+  0% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.slide.section-swap {
+  animation: section-swap 320ms var(--ease-fade) both;
+}
+html[data-anim="off"] .slide.section-swap {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide.section-swap {
+    animation: none;
+  }
+}
+
 .slide-content {
   --fs: 96;
   --lh: 1.3;

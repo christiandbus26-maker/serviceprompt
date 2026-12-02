@@ -29,6 +29,8 @@
   let lastSectionReported = -1;
   let sectionReportTimer = null;
   let suppressSectionReportUntil = 0;
+  let sectionSwapTimerDelay = null;
+  let sectionSwapTimerClear = null;
 
   const DEFAULTS = SP.settings.DEFAULTS;
   let settings = JSON.parse(JSON.stringify(DEFAULTS));
@@ -122,6 +124,13 @@
     return settings.animations ? "smooth" : "auto";
   }
 
+  function prefersReducedMotion() {
+    return (
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
   function scrollActiveSlide(dir, amount) {
     const el = activeSlideEl();
     if (!el || el.scrollHeight <= el.clientHeight) return;
@@ -152,14 +161,33 @@
       0,
       Math.min(max, el.scrollTop + (target.getBoundingClientRect().top - el.getBoundingClientRect().top))
     );
-    if (instant) {
-      // Jump straight to the chosen section and ignore the resulting
-      // intermediate scroll reports so the active chip does not cycle.
-      el.scrollTo({ top, behavior: "auto" });
+    const applyJump = () => {
+      el.scrollTop = top;
       wheelTargetEl = el;
       wheelTarget = top;
       lastSectionReported = Number(index);
       suppressSectionReportUntil = Date.now() + 600;
+    };
+
+    if (instant) {
+      // Already at this section: nothing to animate.
+      if (Math.abs(top - el.scrollTop) < 2) return;
+      if (settings.animations && !prefersReducedMotion()) {
+        // Fade out, jump while hidden, then fade back in.
+        if (sectionSwapTimerDelay) window.clearTimeout(sectionSwapTimerDelay);
+        if (sectionSwapTimerClear) window.clearTimeout(sectionSwapTimerClear);
+        el.classList.remove("section-swap");
+        void el.offsetWidth;
+        el.classList.add("section-swap");
+        sectionSwapTimerDelay = window.setTimeout(applyJump, 150);
+        sectionSwapTimerClear = window.setTimeout(() => {
+          el.classList.remove("section-swap");
+          sectionSwapTimerDelay = null;
+          sectionSwapTimerClear = null;
+        }, 340);
+      } else {
+        applyJump();
+      }
       return;
     }
     el.scrollTo({ top, behavior: scrollBehavior() });
