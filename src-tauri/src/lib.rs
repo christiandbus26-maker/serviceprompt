@@ -47,6 +47,16 @@ fn canvas_status(app: AppHandle) -> bool {
 }
 
 #[tauri::command]
+fn close_canvas(app: AppHandle) -> bool {
+    if let Some(win) = canvas_window(&app) {
+        // Hide rather than destroy so the webview (and its listeners) stay alive.
+        let _ = win.hide();
+        return true;
+    }
+    false
+}
+
+#[tauri::command]
 fn pick_bible_file(app: AppHandle) -> Result<Option<String>, String> {
     let picked = app
         .dialog()
@@ -182,6 +192,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             open_canvas,
+            close_canvas,
             canvas_status,
             pick_bible_file,
             read_file_text,

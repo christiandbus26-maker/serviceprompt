@@ -3,5 +3,10 @@
   "identifier": "default",
   "description": "Default capability for the main windows",
   "windows": ["main", "canvas"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:default",
+    "core:webview:default"
+  ]
 }

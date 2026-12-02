@@ -558,6 +558,13 @@
         () => SP.comms.post({ type: "HEARTBEAT", source: "canvas" }),
         2000
       );
+      // Self-heal: periodically re-request state in case a message was missed
+      // (operator reloading, app backgrounded, or a dropped window event).
+      window.setInterval(() => {
+        if (document.visibilityState === "visible") {
+          SP.comms.post({ type: "STATE_REQUEST" });
+        }
+      }, 4000);
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") resync();
       });
