@@ -388,6 +388,45 @@
     timerId = null;
   }
 
+  function startHeartbeat() {
+    if (heartbeatId || PREVIEW) return;
+    heartbeatId = window.setInterval(
+      () => SP.comms.post({ type: "HEARTBEAT", source: "canvas" }),
+      2000
+    );
+  }
+
+  function stopHeartbeat() {
+    if (heartbeatId) {
+      window.clearInterval(heartbeatId);
+      heartbeatId = null;
+    }
+  }
+
+  function toggleFullscreen() {
+    try {
+      const t = window.__TAURI__;
+      if (t && t.window && t.window.getCurrentWindow) {
+        const w = t.window.getCurrentWindow();
+        Promise.resolve(w.isFullscreen())
+          .then((full) => w.setFullscreen(!full))
+          .catch(() => {});
+        return;
+      }
+    } catch (e) {
+      /* ignore */
+    }
+    try {
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      } else if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen();
+      }
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
   function handle(msg) {
     switch (msg.type) {
       case "RENDER": {
@@ -413,16 +452,22 @@
         break;
       }
       case "CANVAS_CLOSE": {
-        if (heartbeatId) {
-          window.clearInterval(heartbeatId);
-          heartbeatId = null;
-        }
+        // The Rust window is hidden (not destroyed) by the operator; just
+        // stop reporting and blank the stage so it is ready to be reshown.
+        stopHeartbeat();
+        stopTimerTick();
+        stopClockTick();
+        setWidget("none");
+        active = null;
+        activeContentType = "";
+        slideOld.classList.remove("show");
+        slideNew.classList.remove("show");
+        showLogo(true);
         SP.comms.post({ type: "GOODBYE", source: "canvas" });
-        try {
-          window.close();
-        } catch (e) {
-          /* ignore */
-        }
+        break;
+      }
+      case "TOGGLE_FULLSCREEN": {
+        toggleFullscreen();
         break;
       }
       case "CLEAR": {
@@ -554,10 +599,7 @@
         if (e.persisted) resync();
       });
 
-      heartbeatId = window.setInterval(
-        () => SP.comms.post({ type: "HEARTBEAT", source: "canvas" }),
-        2000
-      );
+      startHeartbeat();
       // Self-heal: periodically re-request state in case a message was missed
       // (operator reloading, app backgrounded, or a dropped window event).
       window.setInterval(() => {
@@ -566,7 +608,12 @@
         }
       }, 4000);
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") resync();
+        if (document.visibilityState === "visible") {
+          startHeartbeat();
+          resync();
+        } else {
+          stopHeartbeat();
+        }
       });
       window.addEventListener("focus", resync);
     }
@@ -584,6 +631,9 @@
       } else if (e.key === "ArrowUp" || e.key === "PageUp") {
         e.preventDefault();
         navigateScroll(-1);
+      } else if (e.key === "F11") {
+        e.preventDefault();
+        toggleFullscreen();
       }
     });
 

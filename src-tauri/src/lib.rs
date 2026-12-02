@@ -24,8 +24,11 @@ fn canvas_window(app: &AppHandle) -> Option<WebviewWindow> {
 fn open_canvas(app: AppHandle) -> Result<bool, String> {
     if let Some(win) = canvas_window(&app) {
         let _ = win.show();
-        let _ = win.set_focus();
         let _ = win.unminimize();
+        let _ = win.set_focus();
+        // Reload so a hidden/resumed WebView always gets a fresh paint
+        // (prevents the blank white window on relaunch).
+        let _ = win.eval("window.location.reload()");
         return Ok(true);
     }
     let win = WebviewWindowBuilder::new(&app, CANVAS_LABEL, WebviewUrl::App("canvas.html".into()))
@@ -181,8 +184,16 @@ pub fn run() {
         .setup(|app| {
             if let Some(canvas) = app.get_webview_window(CANVAS_LABEL) {
                 let handle = app.handle().clone();
+                let win = canvas.clone();
                 canvas.on_window_event(move |event| match event {
-                    WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed => {
+                    WindowEvent::CloseRequested { api, .. } => {
+                        // Never destroy the canvas webview (a destroyed window
+                        // renders white and cannot be reopened). Hide instead.
+                        api.prevent_close();
+                        let _ = win.hide();
+                        let _ = handle.emit_to(MAIN_LABEL, EVENT_CANVAS_STATUS, false);
+                    }
+                    WindowEvent::Destroyed => {
                         let _ = handle.emit_to(MAIN_LABEL, EVENT_CANVAS_STATUS, false);
                     }
                     _ => {}

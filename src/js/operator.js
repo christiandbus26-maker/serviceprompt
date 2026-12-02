@@ -133,7 +133,9 @@
     const fresh = state.lastBeat > 0 && Date.now() - state.lastBeat < 30000;
     if (SP.comms.isTauri()) {
       try {
-        state.live = (await SP.comms.canvasStatus()) || fresh;
+        // Window visibility is the source of truth in the desktop app, so a
+        // hidden (ended) canvas reports Offline even if a stale beat arrived.
+        state.live = await SP.comms.canvasStatus();
       } catch (e) {
         state.live = fresh;
       }
@@ -462,6 +464,9 @@
       } else if (e.key === "F5") {
         e.preventDefault();
         clearCanvasOnly();
+      } else if (e.key === "F11") {
+        e.preventDefault();
+        SP.comms.post({ type: "TOGGLE_FULLSCREEN" });
       } else if (e.key.toLowerCase() === "c" && !e.ctrlKey && !e.metaKey) {
         toggleClock();
       } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -618,6 +623,7 @@
         window.__TAURI__.event.listen("canvas-status", (e) => {
           state.live = !!e.payload;
           updateLiveBadge();
+          updateLiveButton();
         });
       } catch (err) {
         /* ignore */
