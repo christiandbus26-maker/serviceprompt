@@ -404,17 +404,15 @@
   }
 
   function toggleFullscreen() {
-    try {
-      const t = window.__TAURI__;
-      if (t && t.window && t.window.getCurrentWindow) {
-        const w = t.window.getCurrentWindow();
-        Promise.resolve(w.isFullscreen())
-          .then((full) => w.setFullscreen(!full))
-          .catch(() => {});
+    // Prefer the native window (removes the OS title bar); the browser
+    // Fullscreen API only fills the document inside the webview.
+    if (SP.comms.isTauri()) {
+      try {
+        SP.comms.invoke("toggle_canvas_fullscreen").catch(() => {});
         return;
+      } catch (e) {
+        /* ignore */
       }
-    } catch (e) {
-      /* ignore */
     }
     try {
       if (document.fullscreenElement) {

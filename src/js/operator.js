@@ -466,7 +466,11 @@
         clearCanvasOnly();
       } else if (e.key === "F11") {
         e.preventDefault();
-        SP.comms.post({ type: "TOGGLE_FULLSCREEN" });
+        if (SP.comms.isTauri()) {
+          SP.comms.invoke("toggle_canvas_fullscreen").catch(() => {});
+        } else {
+          SP.comms.post({ type: "TOGGLE_FULLSCREEN" });
+        }
       } else if (e.key.toLowerCase() === "c" && !e.ctrlKey && !e.metaKey) {
         toggleClock();
       } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {

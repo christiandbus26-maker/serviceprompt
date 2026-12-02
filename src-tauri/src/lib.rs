@@ -50,6 +50,22 @@ fn canvas_status(app: AppHandle) -> bool {
 }
 
 #[tauri::command]
+fn toggle_canvas_fullscreen(app: AppHandle) -> Result<bool, String> {
+    let win = canvas_window(&app).ok_or_else(|| "canvas window not open".to_string())?;
+    let full = win.is_fullscreen().map_err(|e| e.to_string())?;
+    win.set_fullscreen(!full).map_err(|e| e.to_string())?;
+    Ok(!full)
+}
+
+#[tauri::command]
+fn set_canvas_fullscreen(app: AppHandle, fullscreen: bool) -> Result<(), String> {
+    if let Some(win) = canvas_window(&app) {
+        win.set_fullscreen(fullscreen).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn close_canvas(app: AppHandle) -> bool {
     if let Some(win) = canvas_window(&app) {
         // Hide rather than destroy so the webview (and its listeners) stay alive.
@@ -205,6 +221,8 @@ pub fn run() {
             open_canvas,
             close_canvas,
             canvas_status,
+            toggle_canvas_fullscreen,
+            set_canvas_fullscreen,
             pick_bible_file,
             read_file_text,
             save_text_file,
