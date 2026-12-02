@@ -277,11 +277,11 @@
 
   function stageClock() {
     if (state.stagedKind === "clock") {
-      state.stagedKind = null;
+      state.stagedKind = state.preview && state.preview.payload ? "content" : null;
       SP.comms.previewPost({ type: "CLOCK", visible: false });
+      if (state.preview && state.preview.payload) SP.comms.previewPost(state.preview.payload);
     } else {
       state.stagedKind = "clock";
-      state.preview = null;
       updateNowMatch();
       SP.comms.previewPost({ type: "CLOCK", visible: true });
     }
@@ -687,8 +687,13 @@ async function showScripture(opts) {
     }
   }
 
+  function setPlanTitle(name) {
+    const el = op.$("setlist-title");
+    if (el) el.textContent = name || "Today's Service";
+  }
+
   async function saveService() {
-    const name = op.$("service-name-input").value.trim() || "Today's Service";
+    const name = state.service.name || "Today's Service";
     state.service.name = name;
     const record = {
       name,
@@ -709,7 +714,7 @@ async function showScripture(opts) {
     state.service = { id: null, name: "Today's Service", items: [] };
     state.selectedIndex = -1;
     state.songSectionIndex = 0;
-    op.$("service-name-input").value = "Today's Service";
+    setPlanTitle("Today's Service");
     renderSetlist();
     renderUpNext();
     if (op.renderPlans) op.renderPlans();
@@ -731,6 +736,7 @@ async function showScripture(opts) {
     postRender,
     buildSongPayload,
     stageClock,
+    updateNowMatch,
     commitPreview,
     clearPreview,
     pushPreviewSettings,
@@ -741,6 +747,7 @@ async function showScripture(opts) {
     layoutPreview,
     renderNowShowing,
     renderSetlist,
+    setPlanTitle,
     selectServiceItem,
     sendServiceItem,
     cycleSection,

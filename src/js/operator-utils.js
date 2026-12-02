@@ -4,6 +4,38 @@
   const op = window.SP.op;
   const state = op.state;
 
+  /* ---------- Progress overlay ---------- */
+
+  function progressStart(label) {
+    const ov = op.$("progress-overlay");
+    if (!ov) return;
+    const l = op.$("progress-label");
+    if (l) l.textContent = label || "Working...";
+    const s = op.$("progress-sub");
+    if (s) s.textContent = "";
+    progressUpdate(0, "");
+    ov.hidden = false;
+  }
+
+  function progressUpdate(pct, text) {
+    const f = op.$("progress-fill");
+    if (f) f.style.width = Math.max(0, Math.min(100, Math.round(pct))) + "%";
+    if (text != null) {
+      const s = op.$("progress-sub");
+      if (s) s.textContent = text;
+    }
+  }
+
+  function progressEnd() {
+    const ov = op.$("progress-overlay");
+    if (ov) ov.hidden = true;
+  }
+
+  // Yield to the browser so the progress bar can actually paint.
+  function nextFrame() {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+
   /* ---------- File helpers ---------- */
 
   function pickLocalFile(accept) {
@@ -389,6 +421,10 @@
   }
 
   Object.assign(window.SP.op, {
+    progressStart,
+    progressUpdate,
+    progressEnd,
+    nextFrame,
     pickLocalFile,
     readFileText,
     readFileDataUrl,

@@ -82,7 +82,7 @@
         "</span>" +
         '<div class="actions">' +
         '<button class="icon-btn" data-plan-act="edit" title="Edit plan" data-icon="pencil"></button>' +
-        '<button class="icon-btn" data-plan-act="export" title="Export plan" data-icon="download"></button>' +
+        '<button class="icon-btn" data-plan-act="export" title="Export plan" data-icon="upload"></button>' +
         '<button class="icon-btn" data-plan-act="copy" title="Duplicate plan" data-icon="copy"></button>' +
         '<button class="icon-btn" data-plan-act="del" title="Delete plan" data-icon="trash"></button>' +
         "</div>";
@@ -101,7 +101,7 @@
     };
     state.selectedIndex = -1;
     state.songSectionIndex = 0;
-    op.$("service-name-input").value = state.service.name;
+    op.setPlanTitle(state.service.name);
     op.renderSetlist();
     op.renderUpNext();
     renderPlans();
@@ -130,7 +130,7 @@
     await SP.store.db.services.delete(id);
     if (state.service.id === id) {
       state.service = { id: null, name: "Today's Service", items: [] };
-      op.$("service-name-input").value = "Today's Service";
+      op.setPlanTitle("Today's Service");
       op.renderSetlist();
       op.renderUpNext();
     }
@@ -250,6 +250,8 @@
     op.$("btn-plan-save").textContent = plan ? "Save Plan" : "Create Plan";
     op.$("plan-name-input").value = planDraft.name;
     op.$("plan-song-search").value = "";
+    if (op.$("plan-announcement")) op.$("plan-announcement").value = "";
+    ensurePlanPickers().then(resetPlanScripture);
     renderPlanDraftItems();
     renderPlanSongResults();
     op.openModalById("plan-modal");
@@ -259,7 +261,7 @@
   function renderPlanDraftItems() {
     const box = op.$("plan-items");
     if (!planDraft || !planDraft.items.length) {
-      box.innerHTML = '<div class="setlist-empty">No items yet. Add songs below.</div>';
+      box.innerHTML = '<div class="setlist-empty">No items yet. Add songs, scripture, or announcements below.</div>';
       return;
     }
     box.innerHTML = planDraft.items
@@ -283,13 +285,20 @@
 
   function renderPlanSongResults() {
     const list = op.$("plan-song-results");
+    const hint = op.$("plan-song-hint");
     const q = (op.$("plan-song-search").value || "").trim().toLowerCase();
+    if (!q) {
+      list.innerHTML = "";
+      if (hint) hint.hidden = false;
+      return;
+    }
+    if (hint) hint.hidden = true;
     const songs = (state.songs || []).filter(
-      (s) => !q || (s.title || "").toLowerCase().includes(q) || (s.artist || "").toLowerCase().includes(q)
+      (s) => (s.title || "").toLowerCase().includes(q) || (s.artist || "").toLowerCase().includes(q)
     );
     if (!songs.length) {
       list.innerHTML =
-        '<div class="empty" style="padding:16px"><span>No songs found. Add songs in the Songs tab first.</span></div>';
+        '<div class="empty" style="padding:16px"><span>No songs match "' + esc(q) + '".</span></div>';
       return;
     }
     list.innerHTML = songs
@@ -319,6 +328,187 @@
     renderPlanDraftItems();
   }
 
+  let planChapter = 1;
+  let planFrom = 1;
+  let planTo = 1;
+
+  async function ensurePlanPickers() {
+    const bookSel = op.$("plan-book");
+    if (bookSel && !bookSel.options.length) {
+      SP.store.BOOKS.forEach((name, i) => {
+        const o = document.createElement("option");
+        o.value = i + 1;
+        o.textContent = name;
+        bookSel.appendChild(o);
+      });
+    }
+    const trSel = op.$("plan-translation");
+    if (trSel && !trSel.options.length) {
+      let codes = [];
+      try {
+        codes = await SP.store.listTranslations();
+      } catch (e) {
+        codes = [];
+      }
+      codes.filter(Boolean).forEach((code) => {
+        const o = document.createElement("option");
+        o.value = code;
+        o.textContent = code;
+        trSel.appendChild(o);
+      });
+    }
+  }
+
+  function closePlanPickers() {
+    ["plan-chapter-panel", "plan-from-panel", "plan-to-panel"].forEach((id) => {
+      const p = op.$(id);
+      if (p) p.hidden = true;
+    });
+  }
+
+  function togglePlanPicker(id) {
+    const panel = op.$(id);
+    if (!panel) return;
+    const open = panel.hidden;
+    closePlanPickers();
+    if (open) panel.hidden = false;
+  }
+
+  function buildPlanGrid(panelId, max, current, onPick) {
+    const panel = op.$(panelId);
+    if (!panel) return;
+    panel.innerHTML = "";
+    for (let n = 1; n <= max; n++) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "num-picker__num" + (n === current ? " active" : "");
+      b.textContent = n;
+      b.addEventListener("click", () => onPick(n));
+      panel.appendChild(b);
+    }
+  }
+
+  async function renderPlanChapterPicker() {
+    const translation = op.$("plan-translation").value;
+    const book = op.$("plan-book").value;
+    let max = 1;
+    if (translation && book) {
+      try {
+        max = (await SP.store.maxChapter(translation, book)) || 1;
+      } catch (e) {
+        max = 1;
+      }
+    }
+    planChapter = Math.max(1, Math.min(planChapter, max));
+    op.$("plan-chapter-value").textContent = planChapter;
+    buildPlanGrid("plan-chapter-panel", max, planChapter, (n) => {
+      planChapter = n;
+      planFrom = 1;
+      planTo = 1;
+      op.$("plan-chapter-value").textContent = n;
+      closePlanPickers();
+      renderPlanVersePickers();
+    });
+  }
+
+  async function renderPlanVersePickers() {
+    const translation = op.$("plan-translation").value;
+    const book = op.$("plan-book").value;
+    let max = 1;
+    if (translation && book) {
+      try {
+        max = (await SP.store.maxVerse(translation, book, planChapter)) || 1;
+      } catch (e) {
+        max = 1;
+      }
+    }
+    planFrom = Math.max(1, Math.min(planFrom, max));
+    planTo = Math.max(planFrom, Math.min(planTo, max));
+    op.$("plan-from-value").textContent = planFrom;
+    op.$("plan-to-value").textContent = planTo;
+    buildPlanGrid("plan-from-panel", max, planFrom, (n) => {
+      planFrom = n;
+      if (planTo < planFrom) planTo = planFrom;
+      closePlanPickers();
+      renderPlanVersePickers();
+    });
+    buildPlanGrid("plan-to-panel", max, planTo, (n) => {
+      planTo = Math.max(planFrom, n);
+      closePlanPickers();
+      renderPlanVersePickers();
+    });
+  }
+
+  async function resetPlanScripture() {
+    planChapter = 1;
+    planFrom = 1;
+    planTo = 1;
+    await renderPlanChapterPicker();
+    await renderPlanVersePickers();
+  }
+
+  async function addScriptureToPlanDraft() {
+    if (!planDraft) return;
+    await ensurePlanPickers();
+    const translation = op.$("plan-translation").value;
+    const book = Number(op.$("plan-book").value) || 1;
+    const chapter = planChapter;
+    const from = planFrom;
+    const to = Math.max(from, planTo);
+    if (!translation) {
+      op.toast("No Bible translation available", "err");
+      return;
+    }
+    let rows = [];
+    try {
+      rows = await SP.store.getVerses(translation, book, chapter, from, to);
+    } catch (e) {
+      rows = [];
+    }
+    if (!rows.length) {
+      op.toast("Verse not found", "err");
+      return;
+    }
+    const bookName = SP.store.BOOKS[book - 1] || book;
+    const code = String(translation).toUpperCase();
+    const range = from === to ? String(from) : from + "-" + to;
+    const ref = bookName + " " + chapter + ":" + range + (code ? " (" + code + ")" : "");
+    planDraft.items.push({
+      id: SP.store.makeId(),
+      type: "scripture",
+      title: ref,
+      subtitle: ref,
+      translation,
+      book,
+      chapter,
+      from,
+      to,
+      verses: rows.map((v) => v.text)
+    });
+    renderPlanDraftItems();
+    op.toast("Scripture added", "ok");
+  }
+
+  function addAnnouncementToPlanDraft() {
+    if (!planDraft) return;
+    const el = op.$("plan-announcement");
+    const text = (el.value || "").trim();
+    if (!text) {
+      op.toast("Type an announcement first", "err");
+      return;
+    }
+    planDraft.items.push({
+      id: SP.store.makeId(),
+      type: "announcement",
+      title: "Announcement",
+      subtitle: "Note",
+      text
+    });
+    el.value = "";
+    renderPlanDraftItems();
+    op.toast("Announcement added", "ok");
+  }
+
   async function savePlanModal() {
     if (!planDraft) return;
     const name = op.$("plan-name-input").value.trim();
@@ -341,8 +531,7 @@
     state.service = { id, name, items: JSON.parse(JSON.stringify(items)) };
     state.selectedIndex = -1;
     state.songSectionIndex = 0;
-    const nameInput = op.$("service-name-input");
-    if (nameInput) nameInput.value = name;
+    op.setPlanTitle(name);
     op.renderSetlist();
     await renderPlans();
     op.closeModals();
@@ -351,7 +540,26 @@
 
   const planItemsEl = op.$("plan-items");
   op.$("btn-plan-save").addEventListener("click", savePlanModal);
+  op.$("btn-plan-add-scripture").addEventListener("click", addScriptureToPlanDraft);
+  op.$("btn-plan-add-announcement").addEventListener("click", addAnnouncementToPlanDraft);
   op.$("plan-song-search").addEventListener("input", renderPlanSongResults);
+  op.$("plan-chapter-trigger").addEventListener("click", (e) => {
+    e.stopPropagation();
+    togglePlanPicker("plan-chapter-panel");
+  });
+  op.$("plan-from-trigger").addEventListener("click", (e) => {
+    e.stopPropagation();
+    togglePlanPicker("plan-from-panel");
+  });
+  op.$("plan-to-trigger").addEventListener("click", (e) => {
+    e.stopPropagation();
+    togglePlanPicker("plan-to-panel");
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".num-picker")) closePlanPickers();
+  });
+  op.$("plan-book").addEventListener("change", resetPlanScripture);
+  op.$("plan-translation").addEventListener("change", resetPlanScripture);
   op.$("plan-song-results").addEventListener("click", (e) => {
     const el = e.target.closest("[data-song-add]");
     if (el) addSongToPlanDraft(el.dataset.songAdd);
@@ -408,6 +616,8 @@
     renderPlanDraftItems,
     renderPlanSongResults,
     addSongToPlanDraft,
+    addScriptureToPlanDraft,
+    addAnnouncementToPlanDraft,
     savePlanModal
   });
 })();

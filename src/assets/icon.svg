@@ -1,12 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ServicePrompt">
   <defs>
-    <linearGradient id="sp-bg" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="sp-bg" x1="0" y1="0" x2="0.35" y2="1">
       <stop offset="0" stop-color="#9186ff"/>
-      <stop offset="1" stop-color="#6a5cf0"/>
+      <stop offset="0.55" stop-color="#7c6fff"/>
+      <stop offset="1" stop-color="#5b4fe6"/>
+    </linearGradient>
+    <linearGradient id="sp-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sp-screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.10"/>
     </linearGradient>
   </defs>
+
   <rect width="512" height="512" rx="116" fill="url(#sp-bg)"/>
-  <rect x="72" y="72" width="368" height="368" rx="72" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
-  <path d="M206 172 L206 340 L344 256 Z" fill="#ffffff"/>
-  <rect x="176" y="360" width="160" height="18" rx="9" fill="rgba(255,255,255,0.72)"/>
+  <rect width="512" height="256" rx="116" fill="url(#sp-sheen)"/>
+
+  <!-- Display panel -->
+  <rect x="104" y="116" width="304" height="280" rx="58" fill="url(#sp-screen)"/>
+  <rect x="104" y="116" width="304" height="280" rx="58" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="3"/>
+
+  <!-- Lyric lines on the prompt screen -->
+  <rect x="181" y="196" width="150" height="30" rx="15" fill="#ffffff" fill-opacity="0.95"/>
+  <rect x="158" y="250" width="196" height="30" rx="15" fill="#ffffff" fill-opacity="0.95"/>
+  <rect x="196" y="304" width="120" height="30" rx="15" fill="#ffffff" fill-opacity="0.62"/>
 </svg>

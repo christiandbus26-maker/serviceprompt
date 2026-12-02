@@ -36,6 +36,7 @@
   };
 
   let confirmResolve = null;
+  let choiceResolve = null;
 
   function toast(message, type) {
     const wrap = $("toast-wrap");
@@ -62,8 +63,10 @@
 
   function closeModals() {
     const confirmOpen = $("confirm-modal").classList.contains("open");
+    const choiceOpen = $("choice-modal").classList.contains("open");
     document.querySelectorAll(".modal-overlay.open").forEach((m) => m.classList.remove("open"));
     if (confirmOpen) resolveConfirm(false);
+    if (choiceOpen) resolveChoice(null);
   }
 
   function confirmDialog(message, title) {
@@ -79,6 +82,24 @@
     if (confirmResolve) {
       const r = confirmResolve;
       confirmResolve = null;
+      r(val);
+    }
+  }
+
+  // Resolves with "override", "skip", or null (cancel).
+  function choiceDialog(message, title) {
+    $("choice-title").textContent = title || "Choose an action";
+    $("choice-message").textContent = message;
+    openModalById("choice-modal");
+    return new Promise((resolve) => {
+      choiceResolve = resolve;
+    });
+  }
+
+  function resolveChoice(val) {
+    if (choiceResolve) {
+      const r = choiceResolve;
+      choiceResolve = null;
       r(val);
     }
   }
@@ -301,7 +322,6 @@
       tickId: null
     };
     state.stagedKind = "timer";
-    state.preview = null;
     SP.comms.previewPost(timerPayload());
     updateTimerButton();
     updateClockButtonLabel();
@@ -318,7 +338,6 @@
     state.timer.running = true;
     state.timer.end = Date.now() + state.timer.remaining * 1000;
     state.stagedKind = "timer";
-    state.preview = null;
     pushTimer();
     startTimerTick();
     updateTimerButton();
@@ -337,7 +356,6 @@
     if (state.timer.tickId) window.clearInterval(state.timer.tickId);
     state.timer.tickId = null;
     state.stagedKind = "timer";
-    state.preview = null;
     pushTimer();
     updateTimerButton();
     updateClockButtonLabel();
@@ -355,7 +373,6 @@
     state.timer.end = null;
     state.timer.remaining = state.timer.duration;
     state.stagedKind = "timer";
-    state.preview = null;
     pushTimer();
     updateTimerButton();
     updateClockButtonLabel();
@@ -368,15 +385,19 @@
   function stopTimer() {
     if (!state.timer.active) return;
     if (state.timer.tickId) window.clearInterval(state.timer.tickId);
-    const wasLive = state.displayMode === "timer";
     state.timer = { active: false, running: false, duration: 0, remaining: 0, end: null, label: "", tickId: null };
-    if (state.stagedKind === "timer") state.stagedKind = null;
+    // Stop the timer and leave both the Preview Canvas and the Canvas cleared.
     SP.comms.previewPost({ type: "TIMER_CLEAR" });
     SP.comms.post({ type: "TIMER_CLEAR" });
-    if (wasLive) {
-      state.displayMode = "content";
-      SP.op.renderNowShowing();
-    }
+    SP.comms.previewPost({ type: "CLEAR" });
+    SP.comms.post({ type: "CLEAR" });
+    state.preview = null;
+    state.stagedKind = null;
+    state.displayMode = "content";
+    state.canvasShown = false;
+    state.lastSent = null;
+    SP.op.renderNowShowing();
+    if (SP.op.updateNowMatch) SP.op.updateNowMatch();
     updateTimerButton();
     updateClockButtonLabel();
     updateLiveButton();
@@ -399,6 +420,7 @@
     state.lastSent = null;
     state.displayMode = "content";
     SP.op.renderNowShowing();
+    updateShortcutLabels();
     updateTimerButton();
     updateClockButtonLabel();
     updateLiveButton();
@@ -466,6 +488,14 @@
   /* ---------- Tabs ---------- */
 
   function isScriptureContext() {
+    // Prefer what is actually being presented (e.g. a scripture from the Plan),
+    // then fall back to the active tab.
+    const liveType =
+      state.lastSent && state.displayMode === "content" ? state.lastSent.contentType : null;
+    const stagedType =
+      state.preview && state.preview.payload ? state.preview.payload.contentType : null;
+    const type = liveType || stagedType;
+    if (type) return type === "SCRIPTURE";
     return state.tab === "scripture";
   }
 
@@ -616,7 +646,7 @@
       const last = await SP.store.db.services.orderBy("updatedAt").last();
       if (last) {
         state.service = { id: last.id, name: last.name || "Today's Service", items: last.items || [] };
-        $("service-name-input").value = state.service.name;
+        SP.op.setPlanTitle(state.service.name);
         SP.op.renderSetlist();
         SP.op.renderUpNext();
         SP.op.renderPlans();
@@ -665,11 +695,6 @@
     $("btn-import-pick").addEventListener("click", SP.op.pickImportFile);
     $("btn-import-start").addEventListener("click", SP.op.startImport);
 
-    $("btn-save-service").addEventListener("click", SP.op.saveService);
-    $("service-name-input").addEventListener("input", (e) => {
-      state.service.name = e.target.value.trim() || "Today's Service";
-    });
-
     $("btn-new-plan").addEventListener("click", () => SP.op.openPlanModal(null));
     $("btn-import-plan").addEventListener("click", SP.op.importPlan);
     $("btn-export-plans").addEventListener("click", SP.op.exportAllPlans);
@@ -677,7 +702,6 @@
     $("btn-scripture-preview").addEventListener("click", SP.op.scripturePreview);
     $("btn-scripture-send").addEventListener("click", SP.op.scriptureSend);
     $("btn-note-send").addEventListener("click", SP.op.noteSend);
-    $("btn-note-add").addEventListener("click", SP.op.noteAddToService);
 
     $("btn-add-section").addEventListener("click", SP.op.addSection);
     $("btn-song-save").addEventListener("click", () => SP.op.saveSongFromModal("save"));
@@ -689,6 +713,14 @@
     });
     $("confirm-ok").addEventListener("click", () => {
       resolveConfirm(true);
+      closeModals();
+    });
+    $("choice-skip").addEventListener("click", () => {
+      resolveChoice("skip");
+      closeModals();
+    });
+    $("choice-override").addEventListener("click", () => {
+      resolveChoice("override");
       closeModals();
     });
 
@@ -750,6 +782,7 @@
     openModalById,
     closeModals,
     confirmDialog,
+    choiceDialog,
     currentSettings,
     reloadSettings,
     applyTheme,

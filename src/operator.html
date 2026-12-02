@@ -15,6 +15,7 @@
     <div class="brand">
       <img class="brand-logo" src="assets/icon.svg" alt="ServicePrompt" />
       <span class="brand-name">ServicePrompt</span>
+      <span class="brand-version">V.1 Alpha</span>
     </div>
     <div class="header-right">
       <button id="btn-help" class="icon-btn" title="Help (?)" data-icon="help-circle"></button>
@@ -97,31 +98,27 @@
         </div>
         <div class="scripture-actions">
           <button id="btn-note-send" class="btn btn-primary"><span data-icon="eye"></span> Preview</button>
-          <button id="btn-note-add" class="btn"><span data-icon="playlist-add"></span> Add to Service</button>
         </div>
       </div>
 
       <div id="plans-pane" class="plans-pane" style="display:none">
         <div class="setlist-card">
-          <div class="setlist-head">
-            <input id="service-name-input" type="text" placeholder="Untitled service" value="Today's Service" autocomplete="off" />
-            <button id="btn-save-service" class="btn btn-sm btn-primary"><span data-icon="device-floppy"></span> Save</button>
-          </div>
+          <div class="setlist-title" id="setlist-title">Today's Service</div>
           <div id="setlist" class="list"></div>
         </div>
         <div class="plans-actions">
           <button id="btn-new-plan" class="btn btn-sm btn-primary"><span data-icon="plus"></span> Create</button>
-          <button id="btn-import-plan" class="btn btn-sm"><span data-icon="upload"></span> Import</button>
-          <button id="btn-export-plans" class="btn btn-sm"><span data-icon="download"></span> Export</button>
+          <button id="btn-import-plan" class="btn btn-sm"><span data-icon="download"></span> Import</button>
+          <button id="btn-export-plans" class="btn btn-sm"><span data-icon="upload"></span> Export</button>
         </div>
         <div class="panel-subtitle">Saved Plans</div>
         <div id="plans-list" class="list"></div>
       </div>
 
       <div class="col-footer">
-        <button id="btn-new-item" class="btn btn-ghost"><span data-icon="plus"></span><span class="btn-label">New</span></button>
-        <button id="btn-import-item" class="btn btn-ghost"><span data-icon="upload"></span><span class="btn-label">Import</span></button>
-        <button id="btn-export-item" class="btn btn-ghost"><span data-icon="download"></span><span class="btn-label">Export</span></button>
+        <button id="btn-new-item" class="btn btn-sm btn-primary"><span data-icon="plus"></span><span class="btn-label">New</span></button>
+        <button id="btn-import-item" class="btn btn-sm"><span data-icon="download"></span><span class="btn-label">Import</span></button>
+        <button id="btn-export-item" class="btn btn-sm"><span data-icon="upload"></span><span class="btn-label">Export</span></button>
       </div>
     </section>
 
@@ -207,23 +204,72 @@
         <h2 id="plan-modal-title">Create Plan</h2>
         <button class="icon-btn" data-close data-icon="x"></button>
       </div>
-      <div class="modal-body">
-        <div class="form-row">
-          <label for="plan-name-input">Plan name</label>
-          <input id="plan-name-input" type="text" placeholder="e.g. Sunday Morning" autocomplete="off" />
-        </div>
-        <div class="form-row">
-          <label>Plan items</label>
-          <div class="plan-items" id="plan-items"></div>
-        </div>
-        <div class="form-row" style="margin-bottom:0">
-          <label for="plan-song-search">Add songs</label>
+      <div class="modal-body plan-modal-body">
+        <section class="plan-box">
+          <div class="plan-box__title"><span data-icon="list-check"></span> Plan</div>
+          <div class="form-row">
+            <label for="plan-name-input">Plan name</label>
+            <input id="plan-name-input" type="text" placeholder="e.g. Sunday Morning" autocomplete="off" />
+          </div>
+          <div class="form-row" style="margin-bottom:0">
+            <label>Plan items</label>
+            <div class="plan-items" id="plan-items"></div>
+          </div>
+        </section>
+
+        <section class="plan-box">
+          <div class="plan-box__title"><span data-icon="music"></span> Songs</div>
           <div class="plan-add">
-            <input id="plan-song-search" type="text" placeholder="Search library songs" autocomplete="off" />
+            <input id="plan-song-search" type="text" placeholder="Search songs to add" autocomplete="off" />
             <span class="icon" data-icon="search"></span>
           </div>
+          <div class="plan-song-hint" id="plan-song-hint">Start typing to search your song library.</div>
           <div class="plan-song-results list" id="plan-song-results"></div>
-        </div>
+        </section>
+
+        <section class="plan-box">
+          <div class="plan-box__title"><span data-icon="book"></span> Scripture</div>
+          <div class="form-row">
+            <label>Translation &amp; Book</label>
+            <div class="plan-scripture-row">
+              <select id="plan-translation" aria-label="Translation"></select>
+              <select id="plan-book" aria-label="Book"></select>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>Chapter</label>
+            <div class="num-picker" id="plan-chapter-picker">
+              <button type="button" class="num-picker__trigger" id="plan-chapter-trigger"><span id="plan-chapter-value">1</span><span class="num-picker__caret" aria-hidden="true">&#9662;</span></button>
+              <div class="num-picker__panel" id="plan-chapter-panel" hidden></div>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>Verses</label>
+            <div class="plan-scripture-row">
+              <div class="plan-verse-field">
+                <label class="plan-sub-label">From Verse</label>
+                <div class="num-picker" id="plan-from-picker">
+                  <button type="button" class="num-picker__trigger" id="plan-from-trigger"><span id="plan-from-value">1</span><span class="num-picker__caret" aria-hidden="true">&#9662;</span></button>
+                  <div class="num-picker__panel" id="plan-from-panel" hidden></div>
+                </div>
+              </div>
+              <div class="plan-verse-field">
+                <label class="plan-sub-label">To Verse</label>
+                <div class="num-picker" id="plan-to-picker">
+                  <button type="button" class="num-picker__trigger" id="plan-to-trigger"><span id="plan-to-value">1</span><span class="num-picker__caret" aria-hidden="true">&#9662;</span></button>
+                  <div class="num-picker__panel" id="plan-to-panel" hidden></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <button id="btn-plan-add-scripture" class="btn btn-sm btn-primary"><span data-icon="book"></span> Add scripture</button>
+        </section>
+
+        <section class="plan-box">
+          <div class="plan-box__title"><span data-icon="speakerphone"></span> Notes</div>
+          <textarea id="plan-announcement" rows="2" placeholder="Type an announcement"></textarea>
+          <button id="btn-plan-add-announcement" class="btn btn-sm btn-primary"><span data-icon="speakerphone"></span> Add announcement</button>
+        </section>
       </div>
       <div class="modal-footer">
         <button class="btn" data-close>Cancel</button>
@@ -402,17 +448,17 @@
         </div>
         <div class="form-row">
           <label>Animations</label>
-          <span class="switch">
+          <label class="switch" for="set-animations">
             <input type="checkbox" id="set-animations" />
             <span class="track"></span>
-          </span>
+          </label>
           <span class="form-hint">Disable for instant slide cuts.</span>
         </div>
       </div>
       <div class="modal-footer" style="justify-content:space-between">
         <div style="display:flex;gap:8px">
-          <button id="btn-backup-export" class="btn"><span data-icon="download"></span> Backup</button>
-          <button id="btn-backup-import" class="btn"><span data-icon="upload"></span> Restore</button>
+<button id="btn-backup-export" class="btn"><span data-icon="upload"></span> Backup</button>
+            <button id="btn-backup-import" class="btn"><span data-icon="download"></span> Restore</button>
         </div>
         <button class="btn btn-primary" data-close>Done</button>
       </div>
@@ -446,6 +492,33 @@
         <button id="btn-import-pick" class="btn"><span data-icon="folder-open"></span> Choose file</button>
         <button id="btn-import-start" class="btn btn-primary"><span class="spinner" id="import-spinner" hidden></span><span id="import-btn-label">Import</span></button>
       </div>
+    </div>
+  </div>
+
+  <!-- Override / Skip / Cancel choice modal -->
+  <div class="modal-overlay" id="choice-modal">
+    <div class="modal" role="dialog" aria-modal="true" style="max-width:440px">
+      <div class="modal-header">
+        <h2 id="choice-title">Duplicate songs</h2>
+        <button class="icon-btn" data-close data-icon="x"></button>
+      </div>
+      <div class="modal-body">
+        <p id="choice-message" style="font-size:14px; color:var(--text-1); line-height:1.5"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close>Cancel</button>
+        <button id="choice-skip" class="btn">Skip</button>
+        <button id="choice-override" class="btn btn-primary">Override</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progress overlay -->
+  <div class="progress-overlay" id="progress-overlay" hidden>
+    <div class="progress-box" role="status" aria-live="polite">
+      <div class="progress-label" id="progress-label">Working...</div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="progress-sub" id="progress-sub"></div>
     </div>
   </div>
 

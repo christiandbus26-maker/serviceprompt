@@ -30,8 +30,8 @@
     footer.style.display = "flex";
     if (tab === "songs") {
       setFooterBtn(op.$("btn-new-item"), true, "New song", "plus");
-      setFooterBtn(op.$("btn-import-item"), true, "Import", "upload");
-      setFooterBtn(op.$("btn-export-item"), true, "Export", "download");
+      setFooterBtn(op.$("btn-import-item"), true, "Import", "download");
+      setFooterBtn(op.$("btn-export-item"), true, "Export", "upload");
     } else if (tab === "scripture") {
       setFooterBtn(op.$("btn-new-item"), false);
       setFooterBtn(op.$("btn-import-item"), true, "Import Bible", "book");
@@ -75,6 +75,21 @@
     state.songs = await SP.store.db.songs.orderBy("title").toArray();
   }
 
+  // Re-render the library and, if the active search filter would hide the
+  // given song, clear the filter so the freshly saved song is visible.
+  function ensureSongVisibleInLibrary(song) {
+    const q = (state.search || "").toLowerCase();
+    const title = (song.title || "").toLowerCase();
+    const artist = (song.artist || "").toLowerCase();
+    const matches = !q || title.includes(q) || artist.includes(q);
+    if (!matches) {
+      state.search = "";
+      const si = op.$("lib-search");
+      if (si) si.value = "";
+    }
+    renderLibrary();
+  }
+
   function filteredSongs() {
     const q = state.search.toLowerCase();
     return state.songs.filter(
@@ -84,8 +99,8 @@
 
   function renderLibrary() {
     const list = op.$("lib-list");
-    if (state.tab !== "songs") return;
-
+    // Render even when the Songs tab is hidden so the list is never stale
+    // after a save performed from another section (e.g. the Plan editor).
     const songs = filteredSongs();
     if (!songs.length) {
       list.innerHTML =
@@ -108,7 +123,7 @@
         (song.sections || []).length +
         " sections</div></div>" +
         '<div class="actions">' +
-        '<button class="icon-btn" data-act="add" title="Add to service plan" data-icon="playlist-add"></button>' +
+        '<button class="icon-btn" data-act="export" title="Export" data-icon="upload"></button>' +
         '<button class="icon-btn" data-act="edit" title="Edit song" data-icon="pencil"></button>' +
         '<button class="icon-btn" data-act="del" title="Delete song" data-icon="trash"></button>' +
         "</div>";
@@ -138,7 +153,7 @@
         return;
       }
       const act = actEl.dataset.act;
-      if (act === "add") addSongToService(song);
+      if (act === "export") exportSingleSong(song);
       else if (act === "edit") openSongModal(song, "library");
       else if (act === "del") deleteSong(song);
     });
@@ -177,20 +192,74 @@
 
   /* ---------- Song import / export ---------- */
 
+  function songExportShape(s) {
+    return { title: s.title, artist: s.artist || "", sections: s.sections || [] };
+  }
+
+  async function exportSingleSong(song) {
+    const safe = (song.title || "song").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+    try {
+      op.progressStart("Exporting song...");
+      op.progressUpdate(30, song.title);
+      await op.nextFrame();
+      const ok = await op.saveJson("serviceprompt-song-" + safe + ".json", {
+        app: "ServicePrompt",
+        type: "songs",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        songs: [songExportShape(song)]
+      });
+      op.progressUpdate(ok ? 100 : 0, ok ? "Done" : "");
+      if (ok) op.toast('Exported "' + song.title + '"', "ok");
+    } finally {
+      op.progressEnd();
+    }
+  }
+
   async function exportSongs() {
     const songs = await SP.store.db.songs.toArray();
     if (!songs.length) {
       op.toast("No songs to export", "err");
       return;
     }
-    await op.saveJson("serviceprompt-songs.json", {
-      app: "ServicePrompt",
-      type: "songs",
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      songs: songs.map((s) => ({ title: s.title, artist: s.artist || "", sections: s.sections || [] }))
-    });
-    op.toast("Exported " + songs.length + " songs", "ok");
+    const ok = await op.confirmDialog(
+      "You are about to export your entire song library (" + songs.length + " songs). Continue?",
+      "Export song library"
+    );
+    if (!ok) return;
+    try {
+      op.progressStart("Exporting song library...");
+      op.progressUpdate(15, songs.length + " songs");
+      await op.nextFrame();
+      op.progressUpdate(55, "Preparing file...");
+      await op.nextFrame();
+      const saved = await op.saveJson("serviceprompt-songs.json", {
+        app: "ServicePrompt",
+        type: "songs",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        songs: songs.map(songExportShape)
+      });
+      op.progressUpdate(saved ? 100 : 0, saved ? "Done" : "");
+      if (saved) op.toast("Exported " + songs.length + " songs", "ok");
+    } finally {
+      op.progressEnd();
+    }
+  }
+
+  function normalizeImportedSong(s) {
+    return {
+      title: String(s.title || "").trim(),
+      artist: String(s.artist || "").trim(),
+      sections: (s.sections || []).map((x) => ({
+        label: x.label || "Section",
+        lines: Array.isArray(x.lines) ? x.lines : String(x.lines || "").split(/\r?\n/).filter(Boolean)
+      }))
+    };
+  }
+
+  function songKey(s) {
+    return (s.title || "").trim().toLowerCase() + "|" + (s.artist || "").trim().toLowerCase();
   }
 
   async function importSongs() {
@@ -201,24 +270,72 @@
       op.toast("No songs found in that file", "err");
       return;
     }
-    let added = 0;
-    for (const s of list) {
-      if (!s || !s.title) continue;
-      const sections = (s.sections || []).map((x) => ({
-        label: x.label || "Section",
-        lines: Array.isArray(x.lines) ? x.lines : String(x.lines || "").split(/\r?\n/).filter(Boolean)
-      }));
-      await SP.store.db.songs.add({
-        title: s.title,
-        artist: s.artist || "",
-        sections,
-        updatedAt: Date.now()
-      });
-      added++;
+    const incoming = list.filter((s) => s && s.title).map(normalizeImportedSong);
+    if (!incoming.length) {
+      op.toast("No valid songs in that file", "err");
+      return;
     }
-    await loadSongs();
-    renderLibrary();
-    op.toast("Imported " + added + " songs", "ok");
+
+    const existing = await SP.store.db.songs.toArray();
+    const byKey = new Map();
+    existing.forEach((s) => byKey.set(songKey(s), s));
+    const duplicates = incoming.filter((s) => byKey.has(songKey(s)));
+
+    let mode = "skip";
+    if (duplicates.length) {
+      const choice = await op.choiceDialog(
+        duplicates.length + " of " + incoming.length + " song(s) already exist in your library. " +
+          "Choose Override to replace the existing songs with the imported versions, or Skip to keep your current songs and only add new ones.",
+        "Duplicate songs found"
+      );
+      if (choice === null) return;
+      mode = choice;
+    }
+
+    try {
+      op.progressStart("Importing songs...");
+      op.progressUpdate(0, "0 / " + incoming.length);
+      await op.nextFrame();
+      let added = 0;
+      let updated = 0;
+      let skipped = 0;
+      for (let i = 0; i < incoming.length; i++) {
+        const s = incoming[i];
+        const k = songKey(s);
+        const ex = byKey.get(k);
+        if (ex && ex.id != null) {
+          if (mode === "override") {
+            await SP.store.db.songs.update(ex.id, {
+              title: s.title,
+              artist: s.artist,
+              sections: s.sections,
+              updatedAt: Date.now()
+            });
+            updated++;
+          } else {
+            skipped++;
+          }
+        } else {
+          const id = await SP.store.db.songs.add({
+            title: s.title,
+            artist: s.artist,
+            sections: s.sections,
+            updatedAt: Date.now()
+          });
+          byKey.set(k, { id, title: s.title, artist: s.artist });
+          added++;
+        }
+        if (i % 3 === 0 || i === incoming.length - 1) {
+          op.progressUpdate(((i + 1) / incoming.length) * 100, i + 1 + " / " + incoming.length);
+          await op.nextFrame();
+        }
+      }
+      await loadSongs();
+      renderLibrary();
+      op.toast("Imported " + added + ", updated " + updated + ", skipped " + skipped, "ok");
+    } finally {
+      op.progressEnd();
+    }
   }
 
   /* ---------- Scripture ---------- */
@@ -463,24 +580,6 @@
     op.postRender(payload, { kind: "note", text });
   }
 
-  function noteAddToService() {
-    const text = op.$("note-text").value.trim();
-    if (!text) {
-      op.toast("Type an announcement first", "err");
-      return;
-    }
-    state.service.items.push({
-      id: SP.store.makeId(),
-      type: "announcement",
-      title: "Announcement",
-      subtitle: "Note",
-      text
-    });
-    op.renderSetlist();
-    op.renderUpNext();
-    op.toast("Added to service plan", "ok");
-  }
-
   /* ---------- Song editor modal ---------- */
 
   function readSectionsFromDom() {
@@ -598,7 +697,7 @@
         updatedAt: Date.now()
       });
       await loadSongs();
-      renderLibrary();
+      ensureSongVisibleInLibrary({ title: draft.title, artist: draft.artist });
       op.toast("Song saved to library", "ok");
       const song = { id, title: draft.title, artist: draft.artist, sections: draft.sections };
       if (state.songEditContext) {
@@ -641,7 +740,7 @@
         });
       }
       await loadSongs();
-      renderLibrary();
+      ensureSongVisibleInLibrary({ title: draft.title, artist: draft.artist });
       if (state.songEditContext) {
         const item = state.service.items[state.songEditContext.index];
         item.title = draft.title;
@@ -699,7 +798,6 @@
     scriptureAddToService,
     scripturePreview,
     noteSend,
-    noteAddToService,
     renderSectionEditor,
     addSection,
     openSongModal,
