@@ -45,10 +45,11 @@
 
   function renderTab(tab) {
     op.$("lib-list").style.display = tab === "songs" ? "flex" : "none";
-    op.$("lib-search").style.display = tab === "songs" ? "block" : "none";
+    const searchWrap = op.$("lib-search").parentElement;
+    if (searchWrap) searchWrap.style.display = tab === "songs" ? "block" : "none";
     op.$("scripture-pick").style.display = tab === "scripture" ? "flex" : "none";
     op.$("note-editor").style.display = tab === "notes" ? "flex" : "none";
-    op.$("plans-pane").style.display = tab === "plans" ? "block" : "none";
+    op.$("plans-pane").style.display = tab === "plans" ? "flex" : "none";
     updateFooter(tab);
     if (tab === "songs") renderLibrary();
     if (tab === "plans" && op.renderPlans) op.renderPlans();
@@ -167,17 +168,11 @@
     };
   }
 
-  function sendSongAdhoc(song, i) {
-    const payload = {
-      type: "RENDER",
-      contentType: "LYRIC",
-      title: song.title,
-      mainText: sectionText(song, i),
-      styling: buildStyling(op.currentSettings())
-    };
-    state.activeSong = { song, sectionIndex: i, serviceIndex: -1 };
+  function sendSongAdhoc(song) {
+    const payload = op.buildSongPayload(song);
+    state.activeSong = { song, sectionIndex: 0, serviceIndex: -1 };
     state.activeScripture = null;
-    op.postRender(payload, { kind: "song", song, sectionIndex: i });
+    op.postRender(payload, { kind: "song", song, sectionIndex: 0 });
   }
 
   /* ---------- Song import / export ---------- */
@@ -228,15 +223,42 @@
 
   /* ---------- Scripture ---------- */
 
+  const TRANSLATION_NAMES = {
+    KJV: "King James Version",
+    NKJV: "New King James Version",
+    WEB: "World English Bible",
+    ASV: "American Standard Version",
+    NIV: "New International Version",
+    ESV: "English Standard Version",
+    NASB: "New American Standard Bible",
+    NLT: "New Living Translation",
+    AMP: "Amplified Bible",
+    MSG: "The Message",
+    YLT: "Young's Literal Translation",
+    RSV: "Revised Standard Version",
+    CSB: "Christian Standard Bible",
+    HCSB: "Holman Christian Standard Bible",
+    NET: "NET Bible",
+    BBE: "Bible in Basic English",
+    DBY: "Darby Bible",
+    LEB: "Lexham English Bible",
+    GNT: "Good News Translation"
+  };
+
+  let scriptureChapter = 1;
+  let scriptureVerse = 1;
+
   async function loadTranslations() {
     const codes = await SP.store.listTranslations();
     state.translations = codes.filter((c) => c);
+    const names = (op.currentSettings() && op.currentSettings().translations) || {};
     const select = op.$("translation-select");
     select.innerHTML = "";
     state.translations.forEach((code) => {
       const opt = document.createElement("option");
       opt.value = code;
-      opt.textContent = code;
+      const full = names[code] || TRANSLATION_NAMES[String(code).toUpperCase()] || "";
+      opt.textContent = full && full !== code ? full + " (" + code + ")" : code;
       select.appendChild(opt);
     });
   }
@@ -252,20 +274,107 @@
     });
   }
 
+  function closeNumPanels() {
+    ["chapter-panel", "verse-panel"].forEach((id) => {
+      const p = op.$(id);
+      if (p) p.hidden = true;
+    });
+  }
+
+  function toggleNumPanel(id) {
+    const panel = op.$(id);
+    if (!panel) return;
+    const willOpen = panel.hidden;
+    closeNumPanels();
+    if (willOpen) panel.hidden = false;
+  }
+
+  function buildNumGrid(panelId, max, current, onPick) {
+    const panel = op.$(panelId);
+    panel.innerHTML = "";
+    for (let n = 1; n <= max; n++) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "num-picker__num" + (n === current ? " active" : "");
+      b.textContent = n;
+      b.addEventListener("click", () => onPick(n));
+      panel.appendChild(b);
+    }
+  }
+
+  async function renderChapterPicker() {
+    const translation = op.$("translation-select").value;
+    const book = op.$("book-select").value;
+    let max = 1;
+    if (translation && book) {
+      try {
+        max = (await SP.store.maxChapter(translation, book)) || 1;
+      } catch (e) {
+        max = 1;
+      }
+    }
+    if (scriptureChapter > max) scriptureChapter = max;
+    if (scriptureChapter < 1) scriptureChapter = 1;
+    op.$("chapter-value").textContent = scriptureChapter;
+    buildNumGrid("chapter-panel", max, scriptureChapter, (n) => {
+      scriptureChapter = n;
+      scriptureVerse = 1;
+      op.$("chapter-value").textContent = n;
+      closeNumPanels();
+      renderVersePicker();
+    });
+  }
+
+  async function renderVersePicker() {
+    const translation = op.$("translation-select").value;
+    const book = op.$("book-select").value;
+    let max = 1;
+    if (translation && book) {
+      try {
+        max = (await SP.store.maxVerse(translation, book, scriptureChapter)) || 1;
+      } catch (e) {
+        max = 1;
+      }
+    }
+    if (scriptureVerse > max) scriptureVerse = max;
+    if (scriptureVerse < 1) scriptureVerse = 1;
+    op.$("verse-value").textContent = scriptureVerse;
+    buildNumGrid("verse-panel", max, scriptureVerse, (n) => {
+      scriptureVerse = n;
+      op.$("verse-value").textContent = n;
+      closeNumPanels();
+    });
+  }
+
+  async function resetScripturePickers() {
+    scriptureChapter = 1;
+    scriptureVerse = 1;
+    await renderChapterPicker();
+    await renderVersePicker();
+  }
+
+  async function setScriptureSelection(translation, book, chapter, verse) {
+    if (translation) op.$("translation-select").value = translation;
+    if (book) op.$("book-select").value = book;
+    scriptureChapter = Number(chapter) || 1;
+    scriptureVerse = Number(verse) || 1;
+    await renderChapterPicker();
+    await renderVersePicker();
+  }
+
   async function fetchScripture() {
     const translation = op.$("translation-select").value;
     const book = op.$("book-select").value;
-    const chapter = op.$("chapter-input").value;
-    const from = op.$("verse-from").value || 1;
-    const to = op.$("verse-to").value || 1;
-    const verses = await SP.store.getVerses(translation, book, chapter, from, to);
-    return { translation, book, chapter, from, to, verses };
+    const chapter = scriptureChapter;
+    const verse = scriptureVerse;
+    const verses = await SP.store.getVerses(translation, book, chapter, verse, verse);
+    return { translation, book, chapter, from: verse, to: verse, verses };
   }
 
   function refString(res) {
     const bookName = SP.store.BOOKS[Number(res.book) - 1] || res.book;
-    const from = res.from === res.to ? res.from : res.from + "-" + res.to;
-    return bookName + " " + res.chapter + ":" + from;
+    const code = res.translation ? String(res.translation).toUpperCase() : "";
+    return bookName + " " + res.chapter + ":" + res.from + (code ? " (" + code + ")" : "");
   }
 
   async function scriptureSend() {
@@ -547,7 +656,24 @@
     op.closeModals();
   }
 
+  function bindScripturePickers() {
+    op.$("chapter-trigger").addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleNumPanel("chapter-panel");
+    });
+    op.$("verse-trigger").addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleNumPanel("verse-panel");
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".num-picker")) closeNumPanels();
+    });
+    op.$("translation-select").addEventListener("change", () => resetScripturePickers());
+    op.$("book-select").addEventListener("change", () => resetScripturePickers());
+  }
+
   bindLibraryDelegation();
+  bindScripturePickers();
 
   Object.assign(window.SP.op, {
     renderTab,
@@ -565,6 +691,10 @@
     loadTranslations,
     populateBooks,
     fetchScripture,
+    renderChapterPicker,
+    renderVersePicker,
+    resetScripturePickers,
+    setScriptureSelection,
     scriptureSend,
     scriptureAddToService,
     scripturePreview,

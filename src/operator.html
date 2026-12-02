@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ServicePrompt - Operator</title>
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="stylesheet" href="css/fonts.css" />
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/flipclock.css" />
   <link rel="stylesheet" href="css/operator.css" />
@@ -26,8 +27,11 @@
       <button id="btn-send-canvas" class="btn btn-primary btn-lg"><span data-icon="send"></span> Send to Canvas</button>
       <button id="btn-clear-canvas" class="btn btn-lg"><span data-icon="square"></span> Clear Canvas</button>
       <button id="btn-clear-preview" class="btn btn-lg"><span data-icon="eraser"></span> Clear Preview</button>
-      <button id="btn-clock" class="btn btn-lg"><span data-icon="clock"></span> <span id="clock-label">Show Clock</span></button>
+      <button id="btn-clock" class="btn btn-lg"><span data-icon="clock"></span> <span id="clock-label">Add Clock to Preview</span></button>
       <button id="btn-timer" class="btn btn-lg"><span data-icon="stopwatch"></span> <span id="timer-btn-label">Create Timer</span></button>
+      <button id="btn-timer-run" class="btn btn-lg" style="display:none"><span id="timer-run-icon" data-icon="player-play"></span> <span id="timer-run-label">Start Timer</span></button>
+      <button id="btn-timer-reset" class="btn btn-lg" style="display:none"><span data-icon="reload"></span> Reset</button>
+      <button id="btn-timer-stop" class="btn btn-lg" style="display:none"><span data-icon="square"></span> Stop</button>
     </div>
     <div class="toolbar-right">
       <span id="live-badge" class="badge badge-offline"><span class="dot"></span><span id="live-label">Offline</span></span>
@@ -63,18 +67,20 @@
             <select id="book-select" style="width:100%"></select>
           </div>
         </div>
-        <div class="row three">
+        <div class="row">
           <div>
-            <label for="chapter-input">Chapter</label>
-            <input id="chapter-input" type="number" min="1" value="1" style="width:100%" />
+            <label>Chapter</label>
+            <div class="num-picker" id="chapter-picker">
+              <button type="button" class="num-picker__trigger" id="chapter-trigger"><span id="chapter-value">1</span><span class="num-picker__caret" aria-hidden="true">▾</span></button>
+              <div class="num-picker__panel" id="chapter-panel" hidden></div>
+            </div>
           </div>
           <div>
-            <label for="verse-from">From verse</label>
-            <input id="verse-from" type="number" min="1" value="1" style="width:100%" />
-          </div>
-          <div>
-            <label for="verse-to">To verse</label>
-            <input id="verse-to" type="number" min="1" value="1" style="width:100%" />
+            <label>Verse</label>
+            <div class="num-picker" id="verse-picker">
+              <button type="button" class="num-picker__trigger" id="verse-trigger"><span id="verse-value">1</span><span class="num-picker__caret" aria-hidden="true">▾</span></button>
+              <div class="num-picker__panel" id="verse-panel" hidden></div>
+            </div>
           </div>
         </div>
         <div class="scripture-actions">
@@ -104,7 +110,7 @@
           <div id="setlist" class="list"></div>
         </div>
         <div class="plans-actions">
-          <button id="btn-new-plan" class="btn btn-sm btn-primary"><span data-icon="plus"></span> Create Plan</button>
+          <button id="btn-new-plan" class="btn btn-sm btn-primary"><span data-icon="plus"></span> Create</button>
           <button id="btn-import-plan" class="btn btn-sm"><span data-icon="upload"></span> Import</button>
           <button id="btn-export-plans" class="btn btn-sm"><span data-icon="download"></span> Export</button>
         </div>
@@ -128,10 +134,22 @@
 
     <section class="col col-right">
       <div class="card proj-card">
-        <div class="panel-title"><span data-icon="device-desktop"></span> Now Showing</div>
+        <div class="now-status" id="now-status" data-state="empty">
+          <div class="now-status__head">
+            <span class="now-status__icon" id="now-status-icon" data-icon="device-desktop"></span>
+            <div class="now-status__meta">
+              <div class="now-status__title" id="now-status-title">Canvas empty</div>
+              <div class="now-status__sub" id="now-status-sub">Nothing is being displayed on the canvas</div>
+            </div>
+          </div>
+          <div class="now-match" id="now-match" data-state="match">
+            <span class="now-match__dot"></span>
+            <span id="now-match-label">Preview matches the canvas</span>
+          </div>
+        </div>
         <div class="now-showing">
           <div id="now-ref" class="now-ref">Nothing on canvas</div>
-          <div id="now-text" class="now-text">Send content from the library or service plan to display it here and on the live canvas.</div>
+          <div id="now-text" class="now-text">Send content from the preview to display it on the canvas.</div>
           <div class="section-chips" id="now-chips"></div>
         </div>
       </div>
@@ -239,7 +257,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn" data-close>Cancel</button>
-        <button id="btn-timer-start" class="btn btn-primary">Start Timer</button>
+        <button id="btn-timer-start" class="btn btn-primary">Add to Preview</button>
       </div>
     </div>
   </div>
@@ -257,14 +275,22 @@
           <div class="color-input-row">
             <input type="color" id="set-accent" />
             <div class="accent-swatches" id="accent-swatches">
-              <button class="accent-swatch" data-accent="#7c6fff" style="background:#7c6fff"></button>
-              <button class="accent-swatch" data-accent="#3b82f6" style="background:#3b82f6"></button>
-              <button class="accent-swatch" data-accent="#06b6d4" style="background:#06b6d4"></button>
-              <button class="accent-swatch" data-accent="#10b981" style="background:#10b981"></button>
-              <button class="accent-swatch" data-accent="#f59e0b" style="background:#f59e0b"></button>
-              <button class="accent-swatch" data-accent="#ef4444" style="background:#ef4444"></button>
-              <button class="accent-swatch" data-accent="#ec4899" style="background:#ec4899"></button>
-              <button class="accent-swatch" data-accent="#a855f7" style="background:#a855f7"></button>
+              <button class="accent-swatch" data-accent="#7c6fff" title="Violet" style="background:#7c6fff"></button>
+              <button class="accent-swatch" data-accent="#6366f1" title="Indigo" style="background:#6366f1"></button>
+              <button class="accent-swatch" data-accent="#3b82f6" title="Blue" style="background:#3b82f6"></button>
+              <button class="accent-swatch" data-accent="#0ea5e9" title="Sky" style="background:#0ea5e9"></button>
+              <button class="accent-swatch" data-accent="#06b6d4" title="Cyan" style="background:#06b6d4"></button>
+              <button class="accent-swatch" data-accent="#14b8a6" title="Teal" style="background:#14b8a6"></button>
+              <button class="accent-swatch" data-accent="#10b981" title="Emerald" style="background:#10b981"></button>
+              <button class="accent-swatch" data-accent="#22c55e" title="Green" style="background:#22c55e"></button>
+              <button class="accent-swatch" data-accent="#84cc16" title="Lime" style="background:#84cc16"></button>
+              <button class="accent-swatch" data-accent="#f59e0b" title="Amber" style="background:#f59e0b"></button>
+              <button class="accent-swatch" data-accent="#f97316" title="Orange" style="background:#f97316"></button>
+              <button class="accent-swatch" data-accent="#ef4444" title="Red" style="background:#ef4444"></button>
+              <button class="accent-swatch" data-accent="#f43f5e" title="Rose" style="background:#f43f5e"></button>
+              <button class="accent-swatch" data-accent="#ec4899" title="Pink" style="background:#ec4899"></button>
+              <button class="accent-swatch" data-accent="#d946ef" title="Fuchsia" style="background:#d946ef"></button>
+              <button class="accent-swatch" data-accent="#a855f7" title="Purple" style="background:#a855f7"></button>
             </div>
           </div>
         </div>
@@ -272,10 +298,27 @@
         <div class="form-row">
           <label>Canvas font</label>
           <select id="set-font-family">
-            <option value="Montserrat">Montserrat</option>
-            <option value="Georgia">Georgia</option>
-            <option value="Arial">Arial</option>
-            <option value="Courier New">Courier New</option>
+            <optgroup label="Sans">
+              <option value="Montserrat">Montserrat</option>
+              <option value="Inter">Inter</option>
+              <option value="Poppins">Poppins</option>
+              <option value="Raleway">Raleway</option>
+              <option value="Work Sans">Work Sans</option>
+              <option value="Space Grotesk">Space Grotesk</option>
+              <option value="Oswald">Oswald</option>
+              <option value="Bebas Neue">Bebas Neue</option>
+            </optgroup>
+            <optgroup label="Serif">
+              <option value="Merriweather">Merriweather</option>
+              <option value="Lora">Lora</option>
+              <option value="Playfair Display">Playfair Display</option>
+              <option value="Libre Baskerville">Libre Baskerville</option>
+            </optgroup>
+            <optgroup label="System">
+              <option value="Georgia">Georgia</option>
+              <option value="Arial">Arial</option>
+              <option value="Courier New">Courier New</option>
+            </optgroup>
           </select>
         </div>
         <div class="form-row slider-row">
@@ -312,12 +355,22 @@
           <div class="color-input-row">
             <input type="color" id="set-text-color" />
             <div class="accent-swatches" id="text-swatches">
-              <button class="accent-swatch" data-color="#f4f6fb" style="background:#f4f6fb"></button>
-              <button class="accent-swatch" data-color="#ffffff" style="background:#ffffff"></button>
-              <button class="accent-swatch" data-color="#ffe9a8" style="background:#ffe9a8"></button>
-              <button class="accent-swatch" data-color="#a7f3d0" style="background:#a7f3d0"></button>
-              <button class="accent-swatch" data-color="#bfdbfe" style="background:#bfdbfe"></button>
-              <button class="accent-swatch" data-color="#fecdd3" style="background:#fecdd3"></button>
+              <button class="accent-swatch" data-color="#f4f6fb" title="Soft white" style="background:#f4f6fb"></button>
+              <button class="accent-swatch" data-color="#ffffff" title="White" style="background:#ffffff"></button>
+              <button class="accent-swatch" data-color="#e5e7eb" title="Light gray" style="background:#e5e7eb"></button>
+              <button class="accent-swatch" data-color="#cbd5e1" title="Slate" style="background:#cbd5e1"></button>
+              <button class="accent-swatch" data-color="#ffe9a8" title="Warm cream" style="background:#ffe9a8"></button>
+              <button class="accent-swatch" data-color="#ffd479" title="Gold" style="background:#ffd479"></button>
+              <button class="accent-swatch" data-color="#ffb4a2" title="Peach" style="background:#ffb4a2"></button>
+              <button class="accent-swatch" data-color="#fecdd3" title="Rose" style="background:#fecdd3"></button>
+              <button class="accent-swatch" data-color="#fbcfe8" title="Pink" style="background:#fbcfe8"></button>
+              <button class="accent-swatch" data-color="#ddd6fe" title="Lavender" style="background:#ddd6fe"></button>
+              <button class="accent-swatch" data-color="#c7d2fe" title="Periwinkle" style="background:#c7d2fe"></button>
+              <button class="accent-swatch" data-color="#bfdbfe" title="Sky" style="background:#bfdbfe"></button>
+              <button class="accent-swatch" data-color="#a7f3d0" title="Mint" style="background:#a7f3d0"></button>
+              <button class="accent-swatch" data-color="#86efac" title="Green" style="background:#86efac"></button>
+              <button class="accent-swatch" data-color="#fef08a" title="Sunshine" style="background:#fef08a"></button>
+              <button class="accent-swatch" data-color="#fca5a5" title="Coral" style="background:#fca5a5"></button>
             </div>
           </div>
         </div>
@@ -387,10 +440,11 @@
           <input id="import-file" type="text" readonly placeholder="No file selected" />
         </div>
         <p class="form-hint">Supported formats: getbible / flat verse JSON, Zefania or OSIS XML, USFM text, and common sqlite Bible databases.</p>
+        <p class="form-hint import-status" id="import-status" hidden><span class="spinner"></span><span id="import-status-text">Importing... this can take a moment.</span></p>
       </div>
       <div class="modal-footer">
         <button id="btn-import-pick" class="btn"><span data-icon="folder-open"></span> Choose file</button>
-        <button id="btn-import-start" class="btn btn-primary">Import</button>
+        <button id="btn-import-start" class="btn btn-primary"><span class="spinner" id="import-spinner" hidden></span><span id="import-btn-label">Import</span></button>
       </div>
     </div>
   </div>

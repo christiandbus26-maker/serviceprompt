@@ -45,13 +45,38 @@
   }
 
   function previewStateResponse() {
+    const kind = state.stagedKind;
+    const mode = kind === "clock" ? "clock" : kind === "timer" ? "timer" : "content";
     SP.comms.previewPost({
       type: "STATE_RESPONSE",
-      mode: "content",
+      mode,
       settings: op.currentSettings(),
       logo: state.logo,
-      current: state.preview ? state.preview.payload : null
+      current: kind === "content" && state.preview ? state.preview.payload : null,
+      timer:
+        kind === "timer" && state.timer.active
+          ? {
+              label: state.timer.label,
+              end: state.timer.running ? state.timer.end : null,
+              seconds: state.timer.remaining
+            }
+          : null
     });
+  }
+
+  function currentPreviewScrollRatio() {
+    try {
+      const frame = op.$("preview-frame");
+      const doc = frame && frame.contentDocument;
+      if (!doc) return null;
+      const el = doc.querySelector(".slide.show");
+      if (!el) return null;
+      const max = el.scrollHeight - el.clientHeight;
+      if (max <= 0) return null;
+      return Math.max(0, Math.min(1, el.scrollTop / max));
+    } catch (e) {
+      return null;
+    }
   }
 
   function updatePreviewZone() {
@@ -69,33 +94,146 @@
 
   /* ---------- Now Showing ---------- */
 
-  function renderNowShowing(ctx) {
+  // The definitive state of what is actually rendered on the canvas.
+  function liveKind() {
+    if (!state.live) {
+      // A canvas window that is open but has not reported a heartbeat yet is
+      // still "live" from the operator's perspective - treat it as empty.
+      const winOpen = SP.comms.hasCanvasWindow && SP.comms.hasCanvasWindow();
+      return winOpen ? "empty" : "offline";
+    }
+    if (state.displayMode === "clock") return "clock";
+    if (state.displayMode === "timer" && state.timer.active) return "timer";
+    if (state.lastSent && state.lastSent.ctx) return "content";
+    return "empty";
+  }
+
+  function updateNowStatus(kind) {
+    const status = op.$("now-status");
+    if (!status) return;
+    let s, t, sub, iconName;
+    if (kind === "offline") {
+      s = "offline"; t = "Canvas offline"; sub = "Go Live to open the canvas window."; iconName = "device-desktop";
+    } else if (kind === "empty") {
+      s = "empty"; t = "Canvas is empty"; sub = "The canvas is live but nothing is displayed."; iconName = "device-desktop";
+    } else if (kind === "clock") {
+      s = "live"; t = "Clock is live"; sub = "The clock is shown on the canvas."; iconName = "clock";
+    } else if (kind === "timer") {
+      s = "live"; t = "Timer is live"; sub = "The timer is shown on the canvas."; iconName = "stopwatch";
+    } else {
+      s = "live"; t = "Content is live"; sub = "Content is shown on the canvas."; iconName = "device-desktop";
+    }
+    status.dataset.state = s;
+    const titleEl = op.$("now-status-title");
+    if (titleEl) titleEl.textContent = t;
+    const subEl = op.$("now-status-sub");
+    if (subEl) subEl.textContent = sub;
+    const icon = op.$("now-status-icon");
+    if (icon && icon.getAttribute("data-icon") !== iconName) {
+      icon.setAttribute("data-icon", iconName);
+      SP.icons.inject(status);
+    }
+  }
+
+  // Whether the staged preview matches what is actually on the canvas.
+  function stagedMatchesLive() {
+    const kind = state.stagedKind;
+    const live = liveKind();
+    if (kind == null) return live === "empty" || live === "offline";
+    if (kind === "clock") return live === "clock";
+    if (kind === "timer") return live === "timer";
+    if (kind === "content") {
+      if (live !== "content") return false;
+      const p = state.preview && state.preview.payload;
+      const l = state.lastSent;
+      if (!p || !l) return false;
+      return (
+        (p.mainText || "") === (l.mainText || "") &&
+        (p.contentType || "") === (l.contentType || "") &&
+        (p.title || "") === (l.title || "")
+      );
+    }
+    return false;
+  }
+
+  function updateNowMatch() {
+    const badge = op.$("now-match");
+    if (!badge) return;
+    const match = stagedMatchesLive();
+    badge.dataset.state = match ? "match" : "diff";
+    const label = op.$("now-match-label");
+    if (label) label.textContent = match ? "Preview matches the canvas" : "Preview has unsent changes";
+  }
+
+  function renderNowShowing() {
     const refEl = op.$("now-ref");
     const textEl = op.$("now-text");
     const chips = op.$("now-chips");
+    if (!refEl || !textEl || !chips) return;
     chips.innerHTML = "";
 
-    if (!ctx) {
-      refEl.textContent = "Nothing on canvas";
-      textEl.textContent = "Send content from the library or service plan to display it here and on the live canvas.";
+    const kind = liveKind();
+    updateNowStatus(kind);
+    updateNowMatch();
+
+    if (kind === "offline") {
+      refEl.textContent = "Canvas offline";
+      textEl.textContent = "Go Live to open the canvas window, then send content from the preview.";
+      return;
+    }
+    if (kind === "empty") {
+      refEl.textContent = "Canvas is empty";
+      textEl.textContent = "The canvas is live but nothing is displayed. Send content from the preview to show it.";
+      return;
+    }
+    if (kind === "clock") {
+      refEl.textContent = "Clock";
+      textEl.textContent = "The clock is displayed on the canvas.";
+      return;
+    }
+    if (kind === "timer") {
+      const remain =
+        state.timer.running && state.timer.end
+          ? Math.max(0, Math.ceil((state.timer.end - Date.now()) / 1000))
+          : Math.max(0, Math.round(state.timer.remaining || 0));
+      const mm = String(Math.floor(remain / 60)).padStart(2, "0");
+      const ss = String(remain % 60).padStart(2, "0");
+      refEl.textContent = state.timer.label || "Timer";
+      textEl.textContent = state.timer.running
+        ? "Timer running on canvas - " + mm + ":" + ss + " remaining"
+        : "Timer on canvas - " + mm + ":" + ss;
       return;
     }
 
+    const ctx = state.lastSent.ctx;
+    if (!ctx) {
+      refEl.textContent = "Nothing on canvas";
+      textEl.textContent = "";
+      return;
+    }
     if (ctx.kind === "song") {
       const song = ctx.song;
       const sections = song.sections || [];
       refEl.textContent = song.title + (song.artist ? " - " + song.artist : "");
-      textEl.textContent = op.sectionText(song, ctx.sectionIndex) || "No lyrics in this section";
+      const doc =
+        (song.title || "") +
+        (song.artist ? "\n" + song.artist : "") +
+        "\n\n" +
+        sections
+          .map((sec) => "[" + (sec.label || "") + "]\n" + (sec.lines || []).join("\n"))
+          .join("\n\n");
+      textEl.textContent = doc.trim();
+      const activeIdx = ctx.sectionIndex || 0;
       sections.forEach((sec, i) => {
         const chip = document.createElement("button");
-        chip.className = "section-chip" + (i === ctx.sectionIndex ? " active" : "");
+        chip.className = "section-chip" + (i === activeIdx ? " active" : "");
         chip.textContent = sec.label || "Section " + (i + 1);
-        chip.addEventListener("click", () => op.sendSongAdhoc(song, i));
+        chip.addEventListener("click", () => scrollToSection(i));
         chips.appendChild(chip);
       });
     } else if (ctx.kind === "scripture") {
       refEl.textContent = ctx.ref;
-      textEl.textContent = ctx.data.verses.map((v) => v.text).join("\n");
+      textEl.textContent = ctx.data && ctx.data.verses ? ctx.data.verses.map((v) => v.text).join("\n") : "";
     } else if (ctx.kind === "note") {
       refEl.textContent = "Announcement";
       textEl.textContent = ctx.text;
@@ -104,20 +242,105 @@
 
   /* ---------- Send ---------- */
 
+  function buildSongPayload(song) {
+    const sections = (song.sections || []).map((s) => ({
+      label: String(s.label || "").trim(),
+      lines: (Array.isArray(s.lines) ? s.lines : []).map(String)
+    }));
+    const plain = [];
+    if (song.title) plain.push(String(song.title));
+    if (song.artist) plain.push(String(song.artist));
+    sections.forEach((s) => {
+      if (s.label) plain.push("[" + s.label + "]");
+      s.lines.forEach((l) => plain.push(l));
+      plain.push("");
+    });
+    return {
+      type: "RENDER",
+      contentType: "LYRIC",
+      title: "",
+      mainText: plain.join("\n").trim(),
+      styling: op.buildStyling(op.currentSettings()),
+      song: { title: song.title || "", artist: song.artist || "", sections }
+    };
+  }
+
   function postRender(payload, ctx) {
+    state.stagedKind = "content";
     state.preview = { payload, ctx };
-    renderNowShowing(ctx);
+    updateNowMatch();
     SP.comms.previewPost(payload);
+    if (op.updateShortcutLabels) op.updateShortcutLabels();
+    if (op.updateClockButtonLabel) op.updateClockButtonLabel();
+    if (op.updateTimerButton) op.updateTimerButton();
+  }
+
+  function stageClock() {
+    if (state.stagedKind === "clock") {
+      state.stagedKind = null;
+      SP.comms.previewPost({ type: "CLOCK", visible: false });
+    } else {
+      state.stagedKind = "clock";
+      state.preview = null;
+      updateNowMatch();
+      SP.comms.previewPost({ type: "CLOCK", visible: true });
+    }
+    if (op.updateClockButtonLabel) op.updateClockButtonLabel();
+    if (op.updateTimerButton) op.updateTimerButton();
     if (op.updateShortcutLabels) op.updateShortcutLabels();
   }
 
   function commitPreview(silent) {
+    const canvasActive =
+      state.live || (SP.comms.hasCanvasWindow && SP.comms.hasCanvasWindow());
+    if (!canvasActive) {
+      if (!silent) op.toast("No active canvas. Go Live before sending.", "err");
+      return;
+    }
+    const kind = state.stagedKind;
+
+    if (kind === "clock") {
+      SP.comms.post({ type: "CLOCK", visible: true });
+      state.displayMode = "clock";
+      state.lastSent = null;
+      state.canvasShown = true;
+      renderNowShowing();
+      if (op.updateClockButtonLabel) op.updateClockButtonLabel();
+      op.updateLiveButton();
+      if (!silent) op.toast("Clock sent to Canvas", "ok");
+      return;
+    }
+
+    if (kind === "timer") {
+      if (!state.timer.active) {
+        if (!silent) op.toast("No timer to send.", "err");
+        return;
+      }
+      if (state.timer.running) {
+        SP.comms.post({ type: "TIMER", label: state.timer.label, end: state.timer.end });
+      } else {
+        SP.comms.post({ type: "TIMER_SET", label: state.timer.label, seconds: state.timer.remaining });
+      }
+      state.displayMode = "timer";
+      state.lastSent = null;
+      state.canvasShown = true;
+      renderNowShowing();
+      if (op.updateTimerButton) op.updateTimerButton();
+      op.updateLiveButton();
+      if (!silent) op.toast("Timer sent to Canvas", "ok");
+      return;
+    }
+
     if (!state.preview) {
-      if (!silent) op.toast("Nothing in the preview. Select or preview content first.", "err");
+      if (!silent) op.toast("Nothing in the preview. Add content first.", "err");
       return;
     }
     const payload = state.preview.payload;
+    // Capture the preview's current scroll so the canvas shows the exact same
+    // position after the render (which otherwise resets to the top).
+    const scrollRatio = currentPreviewScrollRatio();
     SP.comms.post(payload);
+    if (scrollRatio != null) SP.comms.post({ type: "SCROLL_SYNC", ratio: scrollRatio });
     state.lastSent = {
       contentType: payload.contentType,
       title: payload.title,
@@ -127,18 +350,18 @@
     };
     state.displayMode = "content";
     state.canvasShown = true;
-    if (op.currentSettings().showClock) {
-      op.saveSettings({ showClock: false }, false);
-      op.updateClockButtonLabel();
-    }
+    renderNowShowing();
     op.updateLiveButton();
     if (!silent) op.toast("Sent to Canvas", "ok");
   }
 
   function clearPreview() {
     state.preview = null;
+    state.stagedKind = null;
     SP.comms.previewPost({ type: "CLEAR" });
-    renderNowShowing(null);
+    updateNowMatch();
+    if (op.updateClockButtonLabel) op.updateClockButtonLabel();
+    if (op.updateTimerButton) op.updateTimerButton();
     op.toast("Preview cleared", "ok");
   }
 
@@ -255,27 +478,16 @@
   function sendServiceItem(item, sectionIndex) {
     const s = op.currentSettings();
     if (item.type === "song") {
-      const sections = item.sections || [];
-      const sec = sections[sectionIndex] || sections[0];
-      const text = sec ? (Array.isArray(sec.lines) ? sec.lines.join("\n") : String(sec.lines || "")) : "";
-      let nextText = null;
-      if (sec && sectionIndex + 1 < sections.length) nextText = "Next: " + sections[sectionIndex + 1].label;
-      else {
-        const nxt = state.service.items[state.selectedIndex + 1];
-        if (nxt) nextText = "Next: " + nxt.title;
-      }
-      const payload = {
-        type: "RENDER",
-        contentType: "LYRIC",
+      const songLike = {
+        id: item.songId,
         title: item.title,
-        mainText: text,
-        nextText,
-        styling: op.buildStyling(s)
+        artist: item.artist,
+        sections: item.sections || []
       };
-      const songLike = { id: item.songId, title: item.title, artist: item.artist, sections };
-      state.activeSong = { song: songLike, sectionIndex: sectionIndex || 0, serviceIndex: state.selectedIndex };
+      const payload = buildSongPayload(songLike);
+      state.activeSong = { song: songLike, sectionIndex: 0, serviceIndex: state.selectedIndex };
       state.activeScripture = null;
-      postRender(payload, { kind: "song", song: songLike, sectionIndex: sectionIndex || 0 });
+      postRender(payload, { kind: "song", song: songLike, sectionIndex: 0 });
     } else if (item.type === "scripture") {
       showScripture({
         translation: item.translation,
@@ -309,22 +521,49 @@
     );
   }
 
+  function applySectionToLive(i) {
+    if (state.lastSent && state.lastSent.ctx && state.lastSent.ctx.kind === "song") {
+      state.lastSent.ctx.sectionIndex = i;
+    }
+    // Keep the staged preview ctx aligned so a re-send commits the section
+    // that is actually in view rather than a stale index.
+    if (state.preview && state.preview.ctx && state.preview.ctx.kind === "song") {
+      state.preview.ctx.sectionIndex = i;
+    }
+  }
+
+  function scrollToSection(index) {
+    const a = state.activeSong;
+    if (!a || !a.song) return;
+    const n = (a.song.sections || []).length;
+    if (!n) return;
+    const i = ((Number(index) % n) + n) % n;
+    a.sectionIndex = i;
+    state.songSectionIndex = i;
+    applySectionToLive(i);
+    SP.comms.post({ type: "SONG_SECTION", index: i });
+    SP.comms.previewPost({ type: "SONG_SECTION", index: i });
+    renderNowShowing();
+  }
+
+  function setActiveSection(index) {
+    const a = state.activeSong;
+    if (!a || !a.song) return;
+    const n = (a.song.sections || []).length;
+    if (!n) return;
+    const i = Math.max(0, Math.min(n - 1, Number(index) || 0));
+    a.sectionIndex = i;
+    state.songSectionIndex = i;
+    applySectionToLive(i);
+    renderNowShowing();
+  }
+
   function cycleSection(dir) {
     const a = state.activeSong;
     if (!a || !a.song) return false;
     const sections = a.song.sections || [];
     if (sections.length < 2) return false;
-    const targetSong = a.song;
-    const wasLive = isLiveSong(targetSong);
-    const idx = (a.sectionIndex + dir + sections.length) % sections.length;
-    a.sectionIndex = idx;
-    state.songSectionIndex = idx;
-    if (a.serviceIndex >= 0 && state.service.items[a.serviceIndex]) {
-      sendServiceItem(state.service.items[a.serviceIndex], idx);
-    } else {
-      op.sendSongAdhoc(targetSong, idx);
-    }
-    if (wasLive) commitPreview(true);
+    scrollToSection((a.sectionIndex || 0) + dir);
     return true;
   }
 
@@ -367,7 +606,15 @@ async function showScripture(opts) {
   function scriptureRef(scr) {
     const v = scr.verses[scr.index] || {};
     const bookName = (SP.store.BOOKS && SP.store.BOOKS[Number(scr.book) - 1]) || scr.book || "";
-    return bookName + " " + scr.chapter + ":" + (v.verse != null ? v.verse : "");
+    const code = scr.translation ? String(scr.translation).toUpperCase() : "";
+    return (
+      bookName +
+      " " +
+      scr.chapter +
+      ":" +
+      (v.verse != null ? v.verse : "") +
+      (code ? " (" + code + ")" : "")
+    );
   }
 
   function renderScriptureVerse() {
@@ -432,13 +679,11 @@ async function showScripture(opts) {
       op.switchTab("notes");
       op.$("note-text").value = item.text || "";
     } else if (item.type === "scripture") {
-      op.$("translation-select").value = item.translation;
-      op.$("book-select").value = item.book;
-      op.$("chapter-input").value = item.chapter;
-      op.$("verse-from").value = item.from;
-      op.$("verse-to").value = item.to;
       op.switchTab("scripture");
-      op.scripturePreview();
+      const apply = op.setScriptureSelection
+        ? op.setScriptureSelection(item.translation, item.book, item.chapter, item.from)
+        : Promise.resolve();
+      apply.then(() => op.scripturePreview());
     }
   }
 
@@ -484,6 +729,8 @@ async function showScripture(opts) {
 
   Object.assign(window.SP.op, {
     postRender,
+    buildSongPayload,
+    stageClock,
     commitPreview,
     clearPreview,
     pushPreviewSettings,
@@ -497,6 +744,8 @@ async function showScripture(opts) {
     selectServiceItem,
     sendServiceItem,
     cycleSection,
+    setActiveSection,
+    scrollToSection,
     showScripture,
     cycleVerse,
     scrollLyrics,

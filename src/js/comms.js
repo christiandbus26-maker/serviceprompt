@@ -15,6 +15,10 @@
   const isTauri = () =>
     typeof window.__TAURI__ !== "undefined" && typeof window.__TAURI__.core !== "undefined";
 
+  function hasCanvasWindow() {
+    return !!(canvasWin && !canvasWin.closed);
+  }
+
   function post(msg) {
     const payload = Object.assign(
       { id: "m" + ++seq + "-" + Date.now(), ts: Date.now() },
@@ -151,6 +155,7 @@
     invoke,
     openCanvas,
     closeCanvas,
+    hasCanvasWindow,
     canvasStatus,
     isTauri
   };

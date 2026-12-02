@@ -24,9 +24,10 @@
     lastBeat: 0,
     lastSent: null,
     preview: null,
+    stagedKind: null,
     canvasShown: false,
     displayMode: "content",
-    timer: { active: false, end: null, label: "", tickId: null },
+    timer: { active: false, running: false, duration: 0, remaining: 0, end: null, label: "", tickId: null },
     translations: [],
     importPath: null,
     importFileName: null,
@@ -105,7 +106,10 @@
   }
 
   async function refreshLive() {
-    const fresh = state.lastBeat > 0 && Date.now() - state.lastBeat < 6000;
+    // A backgrounded/unfocused canvas can have its heartbeat timer throttled,
+    // so do not treat a short gap as a disconnect while its window is open.
+    const prev = state.live;
+    const fresh = state.lastBeat > 0 && Date.now() - state.lastBeat < 30000;
     if (SP.comms.isTauri()) {
       try {
         state.live = (await SP.comms.canvasStatus()) || fresh;
@@ -113,21 +117,17 @@
         state.live = fresh;
       }
     } else {
-      state.live = fresh;
+      state.live = fresh || SP.comms.hasCanvasWindow();
     }
     updateLiveBadge();
     updateLiveButton();
+    if (state.live !== prev && SP.op.renderNowShowing) SP.op.renderNowShowing();
   }
 
   async function goLive() {
     state.lastSent = null;
     state.canvasShown = false;
     state.displayMode = "content";
-    if (state.timer.active) {
-      if (state.timer.tickId) window.clearInterval(state.timer.tickId);
-      state.timer = { active: false, end: null, label: "", tickId: null };
-      updateTimerButton();
-    }
     await SP.comms.openCanvas();
     if (SP.comms.isTauri()) {
       state.live = await SP.comms.canvasStatus();
@@ -136,8 +136,10 @@
     }
     SP.comms.post({ type: "CLEAR" });
     updateClockButtonLabel();
+    updateTimerButton();
     updateLiveBadge();
     updateLiveButton();
+    SP.op.renderNowShowing();
   }
 
   async function endLive() {
@@ -145,8 +147,11 @@
     state.live = false;
     state.lastBeat = 0;
     state.canvasShown = false;
+    state.displayMode = "content";
+    state.lastSent = null;
     updateLiveBadge();
     updateLiveButton();
+    SP.op.renderNowShowing();
     toast("Canvas closed", "ok");
   }
 
@@ -187,38 +192,98 @@
   /* ---------- Clock & timer ---------- */
 
   function updateClockButtonLabel() {
-    $("clock-label").textContent = state.displayMode === "clock" ? "Hide Clock" : "Show Clock";
+    $("clock-label").textContent =
+      state.stagedKind === "clock" ? "Remove Clock from Preview" : "Add Clock to Preview";
   }
 
   function toggleClock() {
-    const next = state.displayMode !== "clock";
-    state.displayMode = next ? "clock" : "content";
-    SP.settings.update({ showClock: next });
-    SP.comms.post({ type: "CLOCK", visible: next });
-    updateClockButtonLabel();
-    updateLiveButton();
-    SP.op.updatePreviewZone();
+    SP.op.stageClock();
   }
 
   function updateTimerButton() {
     const btn = $("btn-timer");
-    $("timer-btn-label").textContent = state.timer.active ? "Stop Timer" : "Create Timer";
-    btn.classList.toggle("btn-timer-running", state.timer.active);
+    const runBtn = $("btn-timer-run");
+    const resetBtn = $("btn-timer-reset");
+    const stopBtn = $("btn-timer-stop");
+    const active = state.timer.active;
+    const running = state.timer.running;
+
+    $("timer-btn-label").textContent = "Create Timer";
+    btn.classList.toggle("btn-timer-running", active);
+
+    [runBtn, resetBtn, stopBtn].forEach((el) => {
+      if (el) el.style.display = active ? "inline-flex" : "none";
+    });
+
+    if (!active) return;
+
+    let runLabel = "Start Timer";
+    if (running) runLabel = "Pause Timer";
+    else if ((state.timer.remaining || 0) > 0 && state.timer.remaining < state.timer.duration) {
+      runLabel = "Resume Timer";
+    }
+    const runLabelEl = $("timer-run-label");
+    if (runLabelEl) runLabelEl.textContent = runLabel;
+    const icon = $("timer-run-icon");
+    if (icon) {
+      const name = running ? "player-pause" : "player-play";
+      if (icon.getAttribute("data-icon") !== name) {
+        icon.setAttribute("data-icon", name);
+        SP.icons.inject(runBtn);
+      }
+    }
+  }
+
+  function timerSecondsLeft() {
+    if (state.timer.running && state.timer.end) {
+      return Math.max(0, Math.ceil((state.timer.end - Date.now()) / 1000));
+    }
+    return Math.max(0, Math.round(state.timer.remaining || 0));
+  }
+
+  function timerPayload() {
+    return state.timer.running
+      ? { type: "TIMER", label: state.timer.label, end: state.timer.end }
+      : { type: "TIMER_SET", label: state.timer.label, seconds: timerSecondsLeft() };
+  }
+
+  function pushTimer() {
+    if (state.stagedKind === "timer") SP.comms.previewPost(timerPayload());
+    if (state.displayMode === "timer") SP.comms.post(timerPayload());
   }
 
   function startTimerTick() {
     if (state.timer.tickId) window.clearInterval(state.timer.tickId);
     state.timer.tickId = window.setInterval(() => {
-      if (!state.timer.active) return;
+      if (!state.timer.running) return;
       if (Date.now() >= state.timer.end) {
-        stopTimer(true);
+        timerReachedZero();
         return;
+      }
+      if (state.displayMode === "timer") {
+        SP.op.renderNowShowing();
       }
       SP.op.updatePreviewZone();
     }, 1000);
   }
 
-  function startTimer() {
+  function timerReachedZero() {
+    if (state.timer.tickId) window.clearInterval(state.timer.tickId);
+    state.timer.tickId = null;
+    state.timer.running = false;
+    state.timer.end = null;
+    state.timer.remaining = 0;
+    SP.comms.previewPost({ type: "TIMER_SET", label: state.timer.label, seconds: 0 });
+    if (state.displayMode === "timer") {
+      SP.comms.post({ type: "TIMER_SET", label: state.timer.label, seconds: 0 });
+      SP.op.renderNowShowing();
+    }
+    updateTimerButton();
+    toast("Timer finished", "ok");
+  }
+
+  // "Add to Preview": create the timer without starting the countdown.
+  function addTimerToPreview() {
     const minutes = Number($("timer-minutes").value) || 0;
     const seconds = Number($("timer-seconds").value) || 0;
     const total = minutes * 60 + seconds;
@@ -228,50 +293,112 @@
     }
     state.timer = {
       active: true,
-      end: Date.now() + total * 1000,
+      running: false,
+      duration: total,
+      remaining: total,
+      end: null,
       label: $("timer-label").value.trim() || "Timer",
-      tickId: state.timer.tickId
+      tickId: null
     };
-    state.displayMode = "timer";
-    SP.comms.post({ type: "TIMER", label: state.timer.label, seconds: total });
-    startTimerTick();
+    state.stagedKind = "timer";
+    state.preview = null;
+    SP.comms.previewPost(timerPayload());
     updateTimerButton();
-    updateLiveButton();
+    updateClockButtonLabel();
     SP.op.updatePreviewZone();
     closeModals();
+    toast("Timer added to preview", "ok");
+  }
+
+  function startTimerRun() {
+    if (!state.timer.active || state.timer.running) return;
+    if (!state.timer.remaining || state.timer.remaining <= 0) {
+      state.timer.remaining = state.timer.duration;
+    }
+    state.timer.running = true;
+    state.timer.end = Date.now() + state.timer.remaining * 1000;
+    state.stagedKind = "timer";
+    state.preview = null;
+    pushTimer();
+    startTimerTick();
+    updateTimerButton();
+    updateClockButtonLabel();
+    if (state.displayMode === "timer") {
+      SP.op.renderNowShowing();
+    }
     toast("Timer started", "ok");
   }
 
-  function stopTimer(auto) {
+  function pauseTimerRun() {
+    if (!state.timer.active || !state.timer.running) return;
+    state.timer.remaining = Math.max(0, Math.ceil((state.timer.end - Date.now()) / 1000));
+    state.timer.running = false;
+    state.timer.end = null;
     if (state.timer.tickId) window.clearInterval(state.timer.tickId);
-    state.timer = { active: false, end: null, label: "", tickId: null };
+    state.timer.tickId = null;
+    state.stagedKind = "timer";
+    state.preview = null;
+    pushTimer();
+    updateTimerButton();
+    updateClockButtonLabel();
+    if (state.displayMode === "timer") {
+      SP.op.renderNowShowing();
+    }
+    toast("Timer paused", "ok");
+  }
+
+  function resetTimer() {
+    if (!state.timer.active) return;
+    if (state.timer.tickId) window.clearInterval(state.timer.tickId);
+    state.timer.tickId = null;
+    state.timer.running = false;
+    state.timer.end = null;
+    state.timer.remaining = state.timer.duration;
+    state.stagedKind = "timer";
+    state.preview = null;
+    pushTimer();
+    updateTimerButton();
+    updateClockButtonLabel();
+    if (state.displayMode === "timer") {
+      SP.op.renderNowShowing();
+    }
+    toast("Timer reset", "ok");
+  }
+
+  function stopTimer() {
+    if (!state.timer.active) return;
+    if (state.timer.tickId) window.clearInterval(state.timer.tickId);
+    const wasLive = state.displayMode === "timer";
+    state.timer = { active: false, running: false, duration: 0, remaining: 0, end: null, label: "", tickId: null };
+    if (state.stagedKind === "timer") state.stagedKind = null;
+    SP.comms.previewPost({ type: "TIMER_CLEAR" });
     SP.comms.post({ type: "TIMER_CLEAR" });
-    if (state.displayMode === "timer") state.displayMode = "content";
+    if (wasLive) {
+      state.displayMode = "content";
+      SP.op.renderNowShowing();
+    }
     updateTimerButton();
     updateClockButtonLabel();
     updateLiveButton();
     SP.op.updatePreviewZone();
-    if (!auto) toast("Timer stopped", "ok");
+    toast("Timer stopped", "ok");
   }
 
   function toggleTimer() {
-    if (state.timer.active) stopTimer(false);
-    else openModalById("timer-modal");
+    openModalById("timer-modal");
   }
 
   /* ---------- Clear actions ---------- */
 
   function clearCanvas() {
-    if (state.timer.active) {
-      if (state.timer.tickId) window.clearInterval(state.timer.tickId);
-      state.timer = { active: false, end: null, label: "", tickId: null };
-      SP.comms.post({ type: "TIMER_CLEAR" });
-    }
+    // Clearing the canvas hides whatever is displayed but must not reset a
+    // running timer; its end time is preserved so it can be shown again.
     if (state.displayMode === "clock") SP.comms.post({ type: "CLOCK", visible: false });
     SP.comms.post({ type: "CLEAR" });
     state.canvasShown = false;
     state.lastSent = null;
     state.displayMode = "content";
+    SP.op.renderNowShowing();
     updateTimerButton();
     updateClockButtonLabel();
     updateLiveButton();
@@ -371,6 +498,14 @@
       mode: state.displayMode,
       settings: currentSettings(),
       logo: state.logo,
+      timer:
+        state.displayMode === "timer" && state.timer.active
+          ? {
+              label: state.timer.label,
+              end: state.timer.running ? state.timer.end : null,
+              seconds: state.timer.remaining
+            }
+          : null,
       current:
         state.lastSent && state.displayMode === "content"
           ? {
@@ -378,7 +513,11 @@
               contentType: state.lastSent.contentType,
               title: state.lastSent.title,
               mainText: state.lastSent.mainText,
-              nextText: state.lastSent.nextText
+              nextText: state.lastSent.nextText,
+              song:
+                state.lastSent.ctx && state.lastSent.ctx.kind === "song"
+                  ? state.lastSent.ctx.song
+                  : null
             }
           : null
     });
@@ -403,6 +542,13 @@
       state.live = false;
       updateLiveBadge();
       updateLiveButton();
+    } else if (msg.type === "SONG_POSITION") {
+      if (SP.op.setActiveSection) SP.op.setActiveSection(msg.index);
+    } else if (msg.type === "VERSE_STEP") {
+      if (SP.op.cycleVerse && Date.now() - (state.lastVerseStep || 0) > 300) {
+        state.lastVerseStep = Date.now();
+        SP.op.cycleVerse(msg.dir);
+      }
     } else if (msg.type === "CANVAS_SIZE" && msg.source === "canvas") {
       if (SP.op.setCanvasSize) SP.op.setCanvasSize(msg.width, msg.height);
     } else if (msg.type === "STATE_REQUEST") {
@@ -415,7 +561,7 @@
   async function init() {
     await reloadSettings();
     applyTheme();
-    state.displayMode = currentSettings().showClock ? "clock" : "content";
+    state.displayMode = "content";
     updateClockButtonLabel();
     updateTimerButton();
     updateLiveButton();
@@ -427,6 +573,7 @@
       console.warn("bible seed skipped", e);
     }
     await SP.op.loadTranslations();
+    if (SP.op.resetScripturePickers) await SP.op.resetScripturePickers();
     await SP.op.loadSongs();
     try {
       const logo = await SP.store.getLogo();
@@ -456,9 +603,14 @@
     SP.op.renderUpNext();
     SP.op.renderPlans();
     SP.op.updatePreviewZone();
+    SP.op.renderNowShowing();
     refreshLive();
     window.setTimeout(() => SP.comms.post({ type: "HELLO", source: "operator" }), 300);
     window.setInterval(refreshLive, 4000);
+    window.addEventListener("focus", refreshLive);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") refreshLive();
+    });
 
     try {
       const last = await SP.store.db.services.orderBy("updatedAt").last();
@@ -486,7 +638,13 @@
     $("btn-clear-preview").addEventListener("click", () => SP.op.clearPreview());
     $("btn-clock").addEventListener("click", toggleClock);
     $("btn-timer").addEventListener("click", toggleTimer);
-    $("btn-timer-start").addEventListener("click", startTimer);
+    $("btn-timer-run").addEventListener("click", () => {
+      if (state.timer.running) pauseTimerRun();
+      else startTimerRun();
+    });
+    $("btn-timer-reset").addEventListener("click", resetTimer);
+    $("btn-timer-stop").addEventListener("click", stopTimer);
+    $("btn-timer-start").addEventListener("click", addTimerToPreview);
 
     $("btn-settings").addEventListener("click", SP.op.openSettingsModal);
     $("btn-help").addEventListener("click", () => openModalById("help-modal"));
@@ -605,7 +763,10 @@
     clearCanvas,
     toggleClock,
     updateClockButtonLabel,
-    startTimer,
+    addTimerToPreview,
+    startTimerRun,
+    pauseTimerRun,
+    resetTimer,
     stopTimer,
     updateTimerButton,
     clearCanvasOnly

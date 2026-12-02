@@ -221,6 +221,7 @@
     await SP.store.setLogo(dataUrl);
     renderLogoPreview();
     SP.comms.post({ type: "LOGO", dataUrl });
+    SP.comms.previewPost({ type: "LOGO", dataUrl });
     op.toast("Logo uploaded", "ok");
   }
 
@@ -229,6 +230,7 @@
     state.logo = null;
     renderLogoPreview();
     SP.comms.post({ type: "LOGO", dataUrl: null });
+    SP.comms.previewPost({ type: "LOGO", dataUrl: null });
     op.toast("Logo removed", "ok");
   }
 
@@ -322,6 +324,30 @@
       op.toast("Choose a Bible file first", "err");
       return;
     }
+
+    const startBtn = op.$("btn-import-start");
+    const pickBtn = op.$("btn-import-pick");
+    const spinner = op.$("import-spinner");
+    const label = op.$("import-btn-label");
+    const status = op.$("import-status");
+    const statusText = op.$("import-status-text");
+
+    const setLoading = (on, text) => {
+      if (startBtn) {
+        startBtn.disabled = on;
+        startBtn.classList.toggle("is-loading", on);
+      }
+      if (pickBtn) pickBtn.disabled = on;
+      if (spinner) spinner.hidden = !on;
+      if (label) label.textContent = on ? "Importing..." : "Import";
+      if (status) status.hidden = !on;
+      if (statusText && text) statusText.textContent = text;
+    };
+
+    setLoading(true, "Reading file...");
+    // Let the browser paint the loading state before heavy parsing.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
     try {
       let rows;
       if (SP.comms.isTauri() && state.importPath) {
@@ -346,6 +372,7 @@
         op.toast("No verses parsed from that file", "err");
         return;
       }
+      if (statusText) statusText.textContent = "Importing " + rows.length.toLocaleString() + " verses...";
       const count = await SP.store.importVerses(code, rows);
       await SP.settings.update({
         translations: Object.assign({}, op.currentSettings().translations, { [code]: name || code })
@@ -356,6 +383,8 @@
     } catch (e) {
       console.error(e);
       op.toast("Import failed: " + (e && e.message ? e.message : e), "err");
+    } finally {
+      setLoading(false);
     }
   }
 

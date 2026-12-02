@@ -17,11 +17,18 @@
   const widgetTimerLabel = $("widget-timer-label");
 
   let active = null;
+  let activeContentType = "";
+  let verseStepAt = 0;
   let widgetMode = "none";
   let clockTickId = null;
   let timerId = null;
   let timerEnd = null;
   let heartbeatId = null;
+  let wheelTargetEl = null;
+  let wheelTarget = 0;
+  let lastSectionReported = -1;
+  let sectionReportTimer = null;
+  let suppressSectionReportUntil = 0;
 
   const DEFAULTS = SP.settings.DEFAULTS;
   let settings = JSON.parse(JSON.stringify(DEFAULTS));
@@ -56,18 +63,41 @@
     el.style.setProperty("--canvas-color", c.color || "#f4f6fb");
   }
 
-  function renderMain(text, title) {
+  function buildSongHtml(song) {
+    let html = "";
+    if (song.title) html += '<div class="song-doc-title">' + escapeHtml(song.title) + "</div>";
+    if (song.artist) html += '<div class="song-doc-artist">' + escapeHtml(song.artist) + "</div>";
+    (song.sections || []).forEach((sec, i) => {
+      html += '<div class="song-doc-section" data-section="' + i + '">';
+      if (sec.label) {
+        html += '<div class="song-doc-label">[' + escapeHtml(String(sec.label).replace(/^\[|\]$/g, "")) + "]</div>";
+      }
+      const lines = (sec.lines || []).map((l) => escapeHtml(l)).join("<br>");
+      html += '<div class="song-doc-lines">' + lines + "</div>";
+      html += "</div>";
+    });
+    return html;
+}
+
+  function renderMain(text, title, song) {
     setWidget("none");
     const div = document.createElement("div");
     div.className = "slide-content";
     setSlideVars(div, text || "");
-    div.innerHTML =
-      (title ? '<span class="slide-title">' + escapeHtml(title) + "</span>" : "") +
-      escapeHtml(text || "");
+    if (song && (song.sections || []).length) {
+      div.classList.add("slide-content--song");
+      div.innerHTML = buildSongHtml(song);
+    } else {
+      div.innerHTML =
+        (title ? '<span class="slide-title">' + escapeHtml(title) + "</span>" : "") +
+        escapeHtml(text || "");
+    }
 
     slideNew.innerHTML = "";
     slideNew.appendChild(div);
     slideNew.scrollTop = 0;
+    wheelTargetEl = null;
+    wheelTarget = 0;
 
     slideOld.classList.remove("show");
     slideOld.classList.add("out");
@@ -78,6 +108,8 @@
     slideOld = slideNew;
     slideNew = tmp;
     active = { mainText: text, title: title };
+    lastSectionReported = -1;
+    scheduleSectionReport();
   }
 
   function activeSlideEl() {
@@ -86,11 +118,16 @@
     return null;
   }
 
+  function scrollBehavior() {
+    return settings.animations ? "smooth" : "auto";
+  }
+
   function scrollActiveSlide(dir, amount) {
     const el = activeSlideEl();
     if (!el || el.scrollHeight <= el.clientHeight) return;
     const step = amount || Math.round(el.clientHeight * 0.35);
-    el.scrollBy({ top: dir * step, behavior: "smooth" });
+    el.scrollBy({ top: dir * step, behavior: scrollBehavior() });
+    wheelTargetEl = null;
   }
 
   function applyScrollRatio(ratio) {
@@ -98,17 +135,99 @@
     if (!el) return;
     const max = el.scrollHeight - el.clientHeight;
     if (max <= 0) return;
-    el.scrollTop = Math.max(0, Math.min(1, Number(ratio) || 0)) * max;
+    const top = Math.max(0, Math.min(1, Number(ratio) || 0)) * max;
+    el.scrollTo({ top, behavior: scrollBehavior() });
+    wheelTargetEl = el;
+    wheelTarget = top;
   }
 
-  function broadcastScrollRatio() {
+  function scrollToSection(index, instant) {
+    const el = activeSlideEl();
+    if (!el) return;
+    const target = el.querySelector('.song-doc-section[data-section="' + index + '"]');
+    if (!target) return;
+    const max = el.scrollHeight - el.clientHeight;
+    if (max <= 0) return;
+    const top = Math.max(
+      0,
+      Math.min(max, el.scrollTop + (target.getBoundingClientRect().top - el.getBoundingClientRect().top))
+    );
+    if (instant) {
+      // Jump straight to the chosen section and ignore the resulting
+      // intermediate scroll reports so the active chip does not cycle.
+      el.scrollTo({ top, behavior: "auto" });
+      wheelTargetEl = el;
+      wheelTarget = top;
+      lastSectionReported = Number(index);
+      suppressSectionReportUntil = Date.now() + 600;
+      return;
+    }
+    el.scrollTo({ top, behavior: scrollBehavior() });
+    wheelTargetEl = el;
+    wheelTarget = top;
+  }
+
+  function currentSectionIndex() {
+    const el = activeSlideEl();
+    if (!el) return -1;
+    const sections = el.querySelectorAll(".song-doc-section");
+    if (!sections.length) return -1;
+    const probe = el.getBoundingClientRect().top + el.clientHeight * 0.35;
+    let idx = 0;
+    sections.forEach((sec, i) => {
+      if (sec.getBoundingClientRect().top <= probe) idx = i;
+    });
+    return idx;
+  }
+
+  function scheduleSectionReport() {
+    if (sectionReportTimer) return;
+    sectionReportTimer = window.setTimeout(() => {
+      sectionReportTimer = null;
+      if (Date.now() < suppressSectionReportUntil) return;
+      const idx = currentSectionIndex();
+      if (idx >= 0 && idx !== lastSectionReported) {
+        lastSectionReported = idx;
+        // Main channel reaches the Operator, which updates the active chip.
+        SP.comms.post({ type: "SONG_POSITION", index: idx });
+      }
+    }, 120);
+  }
+
+  function broadcastScrollRatio(ratio) {
     const el = activeSlideEl();
     if (!el) return;
     const max = el.scrollHeight - el.clientHeight;
     if (max <= 0) return;
-    const msg = { type: "SCROLL_SYNC", ratio: el.scrollTop / max };
+    const value = ratio == null ? el.scrollTop / max : ratio;
+    const msg = { type: "SCROLL_SYNC", ratio: value };
     if (PREVIEW) SP.comms.post(msg);
     else SP.comms.previewPost(msg);
+  }
+
+  function stepVerse(dir) {
+    const now = Date.now();
+    if (now - verseStepAt < 450) return; // one verse per scroll gesture
+    verseStepAt = now;
+    SP.comms.post({ type: "VERSE_STEP", dir: dir >= 0 ? 1 : -1 });
+  }
+
+  // Up/Down (and SCROLL messages): scroll scripture text, or step to the
+  // next / previous verse when the text fits or a boundary is reached.
+  function navigateScroll(dir) {
+    const el = activeSlideEl();
+    const max = el ? el.scrollHeight - el.clientHeight : 0;
+    if (activeContentType === "SCRIPTURE" && widgetMode === "none" && active) {
+      const atTop = !el || el.scrollTop <= 1;
+      const atBottom = !el || el.scrollTop >= max - 1;
+      if (max > 0 && !(dir > 0 ? atBottom : atTop)) {
+        scrollActiveSlide(dir);
+        return;
+      }
+      stepVerse(dir);
+      return;
+    }
+    scrollActiveSlide(dir);
   }
 
   function showLogo(show) {
@@ -141,15 +260,35 @@
   }
 
   function setFlipNum(part, value) {
-    const numEl = document.querySelector('.flip-card__num[data-part="' + part + '"]');
-    if (!numEl || numEl.textContent === value) return;
-    numEl.textContent = value;
-    const card = numEl.closest(".flip-card");
-    if (card) {
-      card.classList.remove("flip");
-      void card.offsetWidth;
-      card.classList.add("flip");
-    }
+    const card = document.querySelector('.flip-card[data-part="' + part + '"]');
+    if (!card) return;
+    const cur = card.dataset.value || "00";
+    if (cur === value) return;
+    card.dataset.value = value;
+
+    const glyph = (leaf) => card.querySelector('.flip-card__glyph[data-leaf="' + leaf + '"]');
+    const top = glyph("top");
+    const bottom = glyph("bottom");
+    const flipTop = glyph("fliptop");
+    const flipBottom = glyph("flipbottom");
+
+    // New top reveals immediately; outgoing top leaf carries the old value.
+    if (top) top.textContent = value;
+    if (flipTop) flipTop.textContent = cur;
+    // Bottom leaf keeps the old value until the incoming leaf lands.
+    if (bottom) bottom.textContent = cur;
+    if (flipBottom) flipBottom.textContent = value;
+
+    card.classList.remove("is-flipping");
+    void card.offsetWidth;
+    card.classList.add("is-flipping");
+
+    if (card._flipTimer) window.clearTimeout(card._flipTimer);
+    card._flipTimer = window.setTimeout(() => {
+      if (bottom) bottom.textContent = value;
+      card.classList.remove("is-flipping");
+      card._flipTimer = null;
+    }, 520);
   }
 
   function startClockTick() {
@@ -173,40 +312,72 @@
     clockTickId = null;
   }
 
-  function startTimer(label, seconds) {
+  function startTimer(label, endMs) {
     widgetTimerLabel.textContent = label || "Timer";
-    timerEnd = Date.now() + seconds * 1000;
-    const tick = () => {
+    // Absolute end time so hiding/resuming never restarts the countdown.
+    timerEnd = endMs != null ? Number(endMs) : timerEnd || Date.now();
+    stopTimerTick();
+
+    const render = () => {
+      if (!timerEnd) return;
       const remain = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
-      const m = Math.floor(remain / 60);
-      const s = remain % 60;
-      setFlipNum("th", String(m).padStart(2, "0"));
-      setFlipNum("tm", String(s).padStart(2, "0"));
+      setFlipNum("th", String(Math.floor(remain / 60)).padStart(2, "0"));
+      setFlipNum("tm", String(remain % 60).padStart(2, "0"));
       widgetTimer.classList.toggle("is-warning", remain <= 60 && remain > 0);
       if (remain <= 0) {
         stopTimerTick();
         timerEnd = null;
       }
     };
-    tick();
-    if (timerId) window.clearInterval(timerId);
-    timerId = window.setInterval(tick, 1000);
+
+    // Align ticks to the absolute end (end - k*1000) so the Preview and the
+    // Canvas render the same second at the same instant rather than drifting.
+    const schedule = () => {
+      const remaining = Math.max(0, timerEnd - Date.now());
+      const delay = remaining % 1000 || 1000;
+      timerId = window.setTimeout(() => {
+        render();
+        if (timerEnd) schedule();
+      }, delay);
+    };
+
+    render();
+    if (timerEnd) schedule();
+  }
+
+  function setStaticTimer(label, seconds) {
+    widgetTimerLabel.textContent = label || "Timer";
+    stopTimerTick();
+    timerEnd = null;
+    const remain = Math.max(0, Math.round(Number(seconds) || 0));
+    setFlipNum("th", String(Math.floor(remain / 60)).padStart(2, "0"));
+    setFlipNum("tm", String(remain % 60).padStart(2, "0"));
+    widgetTimer.classList.toggle("is-warning", remain <= 60 && remain > 0);
   }
 
   function stopTimerTick() {
-    if (timerId) window.clearInterval(timerId);
+    if (timerId) window.clearTimeout(timerId);
     timerId = null;
   }
 
   function handle(msg) {
     switch (msg.type) {
       case "RENDER": {
-        renderMain(msg.mainText || "", msg.contentType === "LYRIC" ? "" : msg.title || "");
+        activeContentType = msg.contentType || "";
+        renderMain(
+          msg.mainText || "",
+          msg.contentType === "LYRIC" ? "" : msg.title || "",
+          msg.song || null
+        );
         showLogo(false);
         break;
       }
+      case "SONG_SECTION": {
+        scrollToSection(msg.index, true);
+        break;
+      }
       case "SCROLL": {
-        scrollActiveSlide(msg.dir || 1, msg.amount);
+        navigateScroll(msg.dir || 1);
         break;
       }
       case "SCROLL_SYNC": {
@@ -229,6 +400,7 @@
       case "CLEAR": {
         setWidget("none");
         active = null;
+        activeContentType = "";
         slideOld.classList.remove("show");
         slideNew.classList.remove("show");
         showLogo(true);
@@ -236,20 +408,38 @@
       }
       case "CLOCK":
         if (msg.visible) setWidget("clock");
-        else if (widgetMode === "clock") setWidget("none");
+        else if (widgetMode === "clock") {
+          setWidget("none");
+          showLogo(!active);
+        }
         break;
       case "TIMER":
         setWidget("timer");
-        startTimer(msg.label, msg.seconds);
+        startTimer(msg.label, msg.end != null ? msg.end : undefined);
+        break;
+      case "TIMER_SET":
+        setWidget("timer");
+        setStaticTimer(msg.label, msg.seconds);
+        break;
+      case "TIMER_HIDE":
+        stopTimerTick();
+        if (widgetMode === "timer") {
+          setWidget("none");
+          showLogo(!active);
+        }
         break;
       case "TIMER_CLEAR":
         stopTimerTick();
         timerEnd = null;
-        if (widgetMode === "timer") setWidget("none");
+        if (widgetMode === "timer") {
+          setWidget("none");
+          showLogo(!active);
+        }
         break;
       case "LOGO":
         if (msg.dataUrl) logoImg.src = msg.dataUrl;
         else logoImg.removeAttribute("src");
+        showLogo(widgetMode === "none" && !active);
         break;
       case "SETTINGS":
         applySettings(msg.settings);
@@ -260,12 +450,19 @@
         if (msg.logo) logoImg.src = msg.logo;
         else logoImg.removeAttribute("src");
         if (msg.mode === "clock") {
-          setWidget("clock");
+          if (widgetMode !== "clock") setWidget("clock");
+        } else if (msg.mode === "timer" && msg.timer) {
+          setWidget("timer");
+          if (msg.timer.end) startTimer(msg.timer.label, msg.timer.end);
+          else setStaticTimer(msg.timer.label, msg.timer.seconds);
         } else if (msg.current && msg.current.type === "RENDER") {
-          renderMain(
-            msg.current.mainText || "",
-            msg.current.contentType === "LYRIC" ? "" : msg.current.title || ""
-          );
+          activeContentType = msg.current.contentType || "";
+          const title = msg.current.contentType === "LYRIC" ? "" : msg.current.title || "";
+          const text = msg.current.mainText || "";
+          // Avoid re-rendering identical content (keeps scroll position on resync).
+          if (!active || active.mainText !== text || active.title !== title) {
+            renderMain(text, title, msg.current.song || null);
+          }
           showLogo(false);
         } else {
           setWidget("none");
@@ -287,6 +484,8 @@
     } catch (e) {
       /* ignore */
     }
+    // Show the church logo (if uploaded) or the app watermark while blank.
+    showLogo(true);
 
     function reportSize() {
       if (PREVIEW) return;
@@ -308,11 +507,12 @@
       window.addEventListener("load", handshake);
     } else {
       SP.comms.onMessage(handle);
-      window.setTimeout(() => {
+      const resync = () => {
         SP.comms.post({ type: "HELLO", source: "canvas" });
         SP.comms.post({ type: "STATE_REQUEST" });
         reportSize();
-      }, 300);
+      };
+      window.setTimeout(resync, 300);
       window.addEventListener("load", reportSize);
       window.addEventListener(
         "resize",
@@ -321,29 +521,34 @@
       window.addEventListener("pagehide", () =>
         SP.comms.post({ type: "GOODBYE", source: "canvas" })
       );
+      // Recover if the window was frozen/occluded or restored from bfcache.
+      window.addEventListener("pageshow", (e) => {
+        if (e.persisted) resync();
+      });
 
       heartbeatId = window.setInterval(
         () => SP.comms.post({ type: "HEARTBEAT", source: "canvas" }),
         2000
       );
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") {
-          SP.comms.post({ type: "HELLO", source: "canvas" });
-          SP.comms.post({ type: "STATE_REQUEST" });
-          reportSize();
-        }
+        if (document.visibilityState === "visible") resync();
       });
+      window.addEventListener("focus", resync);
     }
 
     window.addEventListener("resize", debounce(refreshActiveStyle, 120));
 
+    [slideOld, slideNew].forEach((s) =>
+      s.addEventListener("scroll", scheduleSectionReport, { passive: true })
+    );
+
     document.addEventListener("keydown", (e) => {
       if (e.key === "ArrowDown" || e.key === "PageDown") {
         e.preventDefault();
-        scrollActiveSlide(1);
+        navigateScroll(1);
       } else if (e.key === "ArrowUp" || e.key === "PageUp") {
         e.preventDefault();
-        scrollActiveSlide(-1);
+        navigateScroll(-1);
       }
     });
 
@@ -351,10 +556,39 @@
       "wheel",
       (e) => {
         const el = activeSlideEl();
-        if (!el || el.scrollHeight <= el.clientHeight) return;
+        const max = el ? el.scrollHeight - el.clientHeight : 0;
+        const down = e.deltaY > 0;
+
+        // Scripture: scrolling past a boundary (or when the verse fits on
+        // screen) moves to the next / previous verse.
+        if (activeContentType === "SCRIPTURE" && widgetMode === "none" && active) {
+          const atTop = !el || el.scrollTop <= 1;
+          const atBottom = !el || el.scrollTop >= max - 1;
+          if (max > 0 && !(down ? atBottom : atTop)) {
+            e.preventDefault();
+            if (wheelTargetEl !== el) {
+              wheelTargetEl = el;
+              wheelTarget = el.scrollTop;
+            }
+            wheelTarget = Math.max(0, Math.min(max, wheelTarget + e.deltaY));
+            el.scrollTo({ top: wheelTarget, behavior: scrollBehavior() });
+            broadcastScrollRatio(wheelTarget / max);
+            return;
+          }
+          e.preventDefault();
+          stepVerse(down ? 1 : -1);
+          return;
+        }
+
+        if (!el || max <= 0) return;
         e.preventDefault();
-        el.scrollTop += e.deltaY;
-        broadcastScrollRatio();
+        if (wheelTargetEl !== el) {
+          wheelTargetEl = el;
+          wheelTarget = el.scrollTop;
+        }
+        wheelTarget = Math.max(0, Math.min(max, wheelTarget + e.deltaY));
+        el.scrollTo({ top: wheelTarget, behavior: scrollBehavior() });
+        broadcastScrollRatio(wheelTarget / max);
       },
       { passive: false }
     );

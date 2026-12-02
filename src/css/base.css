@@ -4,42 +4,6 @@
             agents/impeccable (defensive layout, zero overflow),
             agents/emil (150-250ms motion tokens). */
 
-@font-face {
-  font-family: "Montserrat";
-  src: url("../assets/fonts/montserrat-latin-400-normal.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Montserrat";
-  src: url("../assets/fonts/montserrat-latin-500-normal.woff2") format("woff2");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Montserrat";
-  src: url("../assets/fonts/montserrat-latin-600-normal.woff2") format("woff2");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Montserrat";
-  src: url("../assets/fonts/montserrat-latin-700-normal.woff2") format("woff2");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Montserrat";
-  src: url("../assets/fonts/montserrat-latin-800-normal.woff2") format("woff2");
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
-}
-
 :root {
   --bg-root: #0c0e12;
   --bg-panel: #12151b;

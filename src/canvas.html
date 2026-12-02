@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ServicePrompt - Canvas</title>
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="stylesheet" href="css/fonts.css" />
   <link rel="stylesheet" href="css/flipclock.css" />
   <link rel="stylesheet" href="css/canvas.css" />
 </head>
@@ -19,25 +20,37 @@
     </div>
     <div id="widget" class="widget">
       <div id="widget-clock" class="widget__clock flipclock">
-        <div class="flip-card">
-          <span class="flip-card__num" data-part="ch">00</span>
-          <div class="flip-card__seam"></div>
+        <div class="flip-card" data-part="ch" data-value="00">
+          <span class="flip-card__leaf flip-card__leaf--top"><span class="flip-card__glyph" data-leaf="top">00</span></span>
+          <span class="flip-card__leaf flip-card__leaf--bottom"><span class="flip-card__glyph" data-leaf="bottom">00</span></span>
+          <span class="flip-card__leaf flip-card__leaf--flip-top"><span class="flip-card__glyph" data-leaf="fliptop">00</span></span>
+          <span class="flip-card__leaf flip-card__leaf--flip-bottom"><span class="flip-card__glyph" data-leaf="flipbottom">00</span></span>
+          <span class="flip-card__seam"></span>
           <span class="flip-card__ampm" data-part="ampm">AM</span>
         </div>
-        <div class="flip-card">
-          <span class="flip-card__num" data-part="cm">00</span>
-          <div class="flip-card__seam"></div>
+        <div class="flip-card" data-part="cm" data-value="00">
+          <span class="flip-card__leaf flip-card__leaf--top"><span class="flip-card__glyph" data-leaf="top">00</span></span>
+          <span class="flip-card__leaf flip-card__leaf--bottom"><span class="flip-card__glyph" data-leaf="bottom">00</span></span>
+          <span class="flip-card__leaf flip-card__leaf--flip-top"><span class="flip-card__glyph" data-leaf="fliptop">00</span></span>
+          <span class="flip-card__leaf flip-card__leaf--flip-bottom"><span class="flip-card__glyph" data-leaf="flipbottom">00</span></span>
+          <span class="flip-card__seam"></span>
         </div>
       </div>
       <div id="widget-timer" class="widget__timer">
         <div class="flipclock">
-          <div class="flip-card">
-            <span class="flip-card__num" data-part="th">00</span>
-            <div class="flip-card__seam"></div>
+          <div class="flip-card" data-part="th" data-value="00">
+            <span class="flip-card__leaf flip-card__leaf--top"><span class="flip-card__glyph" data-leaf="top">00</span></span>
+            <span class="flip-card__leaf flip-card__leaf--bottom"><span class="flip-card__glyph" data-leaf="bottom">00</span></span>
+            <span class="flip-card__leaf flip-card__leaf--flip-top"><span class="flip-card__glyph" data-leaf="fliptop">00</span></span>
+            <span class="flip-card__leaf flip-card__leaf--flip-bottom"><span class="flip-card__glyph" data-leaf="flipbottom">00</span></span>
+            <span class="flip-card__seam"></span>
           </div>
-          <div class="flip-card">
-            <span class="flip-card__num" data-part="tm">00</span>
-            <div class="flip-card__seam"></div>
+          <div class="flip-card" data-part="tm" data-value="00">
+            <span class="flip-card__leaf flip-card__leaf--top"><span class="flip-card__glyph" data-leaf="top">00</span></span>
+            <span class="flip-card__leaf flip-card__leaf--bottom"><span class="flip-card__glyph" data-leaf="bottom">00</span></span>
+            <span class="flip-card__leaf flip-card__leaf--flip-top"><span class="flip-card__glyph" data-leaf="fliptop">00</span></span>
+            <span class="flip-card__leaf flip-card__leaf--flip-bottom"><span class="flip-card__glyph" data-leaf="flipbottom">00</span></span>
+            <span class="flip-card__seam"></span>
           </div>
         </div>
         <div class="flipclock__label" id="widget-timer-label">Timer</div>

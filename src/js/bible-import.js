@@ -94,11 +94,46 @@
     return rows;
   }
 
+  function parseVerseTuples(arr, translation) {
+    const rows = [];
+    for (const item of arr) {
+      if (Array.isArray(item)) {
+        const b = bookIndex(item[0]);
+        const ch = parseInt(item[1], 10) || 0;
+        const v = parseInt(item[2], 10) || 0;
+        const text = normalizeText(item[3]);
+        if (b && ch && v && text) {
+          rows.push({ translation, book: b, chapter: ch, verse: v, text });
+        }
+      } else if (item && typeof item === "object" && (item.text !== undefined || item.t !== undefined)) {
+        const b = bookIndex(
+          item.book ?? item.b ?? item.bookId ?? item.bookNumber ?? item.bookNr ?? item.book_name
+        );
+        const ch = parseInt(item.chapter ?? item.chap ?? item.c, 10) || 0;
+        const v = parseInt(item.verse ?? item.versenum ?? item.verseNumber ?? item.v, 10) || 0;
+        const text = normalizeText(item.text ?? item.t ?? "");
+        if (b && ch && v && text) {
+          rows.push({ translation, book: b, chapter: ch, verse: v, text });
+        }
+      }
+    }
+    return rows;
+  }
+
   function parseJson(content, translation) {
     const data = JSON.parse(content);
     const rows = [];
 
+    // Common "flat" shape: { verses: [[book, chapter, verse, text], ...] }
+    // or { verses: [{ book, chapter, verse, text }, ...] }.
+    if (data && !Array.isArray(data) && Array.isArray(data.verses)) {
+      return parseVerseTuples(data.verses, translation);
+    }
+
     if (Array.isArray(data)) {
+      if (data.length && Array.isArray(data[0])) {
+        return parseVerseTuples(data, translation);
+      }
       if (data.length && data[0] && data[0].text !== undefined) {
         return parseVerseObjects(data, translation);
       }
