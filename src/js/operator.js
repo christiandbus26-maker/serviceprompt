@@ -508,12 +508,11 @@
     $("btn-import-start").addEventListener("click", SP.op.startImport);
 
     $("btn-save-service").addEventListener("click", SP.op.saveService);
-    $("btn-new-service").addEventListener("click", SP.op.newService);
     $("service-name-input").addEventListener("input", (e) => {
       state.service.name = e.target.value.trim() || "Today's Service";
     });
 
-    $("btn-new-plan").addEventListener("click", SP.op.newService);
+    $("btn-new-plan").addEventListener("click", () => SP.op.openPlanModal(null));
     $("btn-import-plan").addEventListener("click", SP.op.importPlan);
     $("btn-export-plans").addEventListener("click", SP.op.exportAllPlans);
 

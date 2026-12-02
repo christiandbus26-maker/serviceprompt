@@ -204,12 +204,12 @@
   min-height: 140px;
 }
 
-/* Center: preview + setlist */
+/* Center: preview */
 .col-center {
   gap: 12px;
 }
 .preview-card {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -269,17 +269,20 @@ html[data-theme="light"] #preview {
   border-color: var(--accent-strong, var(--accent));
   background: var(--accent-soft);
 }
-#setlist .grip {
+#setlist .grip,
+.plan-items .grip {
   color: var(--text-3);
   cursor: grab;
   flex: 0 0 auto;
   display: inline-flex;
 }
-#setlist .grip svg {
+#setlist .grip svg,
+.plan-items .grip svg {
   width: 15px;
   height: 15px;
 }
-#setlist .type-chip {
+#setlist .type-chip,
+.plan-items .type-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -291,7 +294,8 @@ html[data-theme="light"] #preview {
   color: var(--text-2);
   flex: 0 0 auto;
 }
-#setlist .type-chip svg {
+#setlist .type-chip svg,
+.plan-items .type-chip svg {
   width: 14px;
   height: 14px;
 }
@@ -548,6 +552,92 @@ html[data-theme="light"] #preview {
 .plan-item.current {
   border-color: var(--accent);
   background: var(--accent-soft);
+}
+
+/* Left pane: service plan editor + saved plans */
+.plans-pane {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.plans-pane .setlist-card {
+  flex: 1 1 auto;
+  min-height: 100px;
+}
+.panel-subtitle {
+  padding: 10px 12px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  border-top: 1px solid var(--border);
+}
+.plans-pane #plans-list {
+  flex: 0 0 auto;
+  max-height: 190px;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 4px 6px 8px;
+}
+.plans-pane #plans-list .list-item {
+  border-radius: var(--radius-sm);
+  border-bottom: none;
+  margin-bottom: 2px;
+}
+
+/* Plan modal: items + song picker */
+.plan-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.plan-items .list-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  border-bottom: 1px solid var(--border);
+  min-height: 40px;
+}
+.plan-add {
+  position: relative;
+}
+.plan-add input {
+  width: 100%;
+  padding-right: 30px;
+}
+.plan-add > .icon {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.plan-add > .icon > svg {
+  width: 15px;
+  height: 15px;
+}
+.plan-song-results {
+  max-height: 200px;
+  overflow-y: auto;
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.plan-song-results:empty {
+  display: none;
+}
+.plan-song-results .list-item {
+  border-bottom: 1px solid var(--border);
+  min-height: 38px;
+}
+.plan-song-results .list-item:last-child {
+  border-bottom: none;
 }
 
 /* Preview widget (mini clock / timer) */

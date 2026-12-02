@@ -95,12 +95,20 @@
         </div>
       </div>
 
-      <div id="plans-pane" style="display:none">
+      <div id="plans-pane" class="plans-pane" style="display:none">
+        <div class="setlist-card">
+          <div class="setlist-head">
+            <input id="service-name-input" type="text" placeholder="Untitled service" value="Today's Service" autocomplete="off" />
+            <button id="btn-save-service" class="btn btn-sm btn-primary"><span data-icon="device-floppy"></span> Save</button>
+          </div>
+          <div id="setlist" class="list"></div>
+        </div>
         <div class="plans-actions">
-          <button id="btn-new-plan" class="btn btn-sm"><span data-icon="plus"></span> New</button>
+          <button id="btn-new-plan" class="btn btn-sm btn-primary"><span data-icon="plus"></span> Create Plan</button>
           <button id="btn-import-plan" class="btn btn-sm"><span data-icon="upload"></span> Import</button>
           <button id="btn-export-plans" class="btn btn-sm"><span data-icon="download"></span> Export</button>
         </div>
+        <div class="panel-subtitle">Saved Plans</div>
         <div id="plans-list" class="list"></div>
       </div>
 
@@ -115,16 +123,6 @@
       <div class="card preview-card">
         <div class="panel-title"><span data-icon="eye"></span> Canvas Preview</div>
         <div id="preview"></div>
-      </div>
-
-      <div class="card setlist-card">
-        <div class="panel-title"><span data-icon="list"></span> Service Plan</div>
-        <div class="setlist-head">
-          <input id="service-name-input" type="text" placeholder="Untitled service" value="Today's Service" autocomplete="off" />
-          <button id="btn-save-service" class="btn btn-sm btn-primary"><span data-icon="device-floppy"></span> Save</button>
-          <button id="btn-new-service" class="btn btn-sm btn-ghost" title="New service plan"><span data-icon="plus"></span></button>
-        </div>
-        <div id="setlist" class="list"></div>
       </div>
     </section>
 
@@ -180,6 +178,38 @@
         <button id="btn-song-service-only" class="btn" style="display:none">Service Only</button>
         <button id="btn-song-save-new" class="btn">Save as New</button>
         <button id="btn-song-save" class="btn btn-primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Service Plan modal (Create / Edit) -->
+  <div class="modal-overlay" id="plan-modal">
+    <div class="modal" role="dialog" aria-modal="true" style="max-width:560px">
+      <div class="modal-header">
+        <h2 id="plan-modal-title">Create Plan</h2>
+        <button class="icon-btn" data-close data-icon="x"></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="plan-name-input">Plan name</label>
+          <input id="plan-name-input" type="text" placeholder="e.g. Sunday Morning" autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label>Plan items</label>
+          <div class="plan-items" id="plan-items"></div>
+        </div>
+        <div class="form-row" style="margin-bottom:0">
+          <label for="plan-song-search">Add songs</label>
+          <div class="plan-add">
+            <input id="plan-song-search" type="text" placeholder="Search library songs" autocomplete="off" />
+            <span class="icon" data-icon="search"></span>
+          </div>
+          <div class="plan-song-results list" id="plan-song-results"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close>Cancel</button>
+        <button id="btn-plan-save" class="btn btn-primary">Create Plan</button>
       </div>
     </div>
   </div>
