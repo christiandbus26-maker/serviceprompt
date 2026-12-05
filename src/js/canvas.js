@@ -545,11 +545,6 @@
 
   async function init() {
     try {
-      await SP.store.ensureBibleSeed();
-    } catch (e) {
-      console.warn("bible seed skipped", e);
-    }
-    try {
       const logoData = await SP.store.getLogo();
       if (logoData) logoImg.src = logoData.dataUrl;
     } catch (e) {
@@ -615,6 +610,10 @@
       });
       window.addEventListener("focus", resync);
     }
+
+    // Seed bibles in the background; rendered content is supplied by the
+    // operator, so the canvas does not need to wait for the database.
+    SP.store.ensureBibleSeed().catch(() => {});
 
     window.addEventListener("resize", debounce(refreshActiveStyle, 120));
 

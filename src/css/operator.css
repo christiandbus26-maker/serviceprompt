@@ -1075,3 +1075,39 @@ input[type="color"]::-webkit-color-swatch {
   margin-top: 8px;
   min-height: 14px;
 }
+
+/* Startup loading screen */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-root);
+}
+.loading-screen[hidden] {
+  display: none;
+}
+.loading-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.loading-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+.loading-spinner {
+  width: 26px;
+  height: 26px;
+  border-width: 3px;
+}
+.loading-text {
+  font-size: 13px;
+  color: var(--text-2);
+  letter-spacing: 0.01em;
+}

@@ -597,76 +597,113 @@
 
   /* ---------- Init ---------- */
 
+  function setLoadingText(text) {
+    const el = $("loading-text");
+    if (el && text) el.textContent = text;
+  }
+
+  function hideLoading() {
+    const el = $("loading-screen");
+    if (el) el.hidden = true;
+  }
+
   async function init() {
-    await reloadSettings();
-    applyTheme();
-    state.displayMode = "content";
-    updateClockButtonLabel();
-    updateTimerButton();
-    updateLiveButton();
-
-    SP.op.populateBooks();
     try {
-      await SP.store.ensureBibleSeed();
-    } catch (e) {
-      console.warn("bible seed skipped", e);
-    }
-    await SP.op.loadTranslations();
-    if (SP.op.resetScripturePickers) await SP.op.resetScripturePickers();
-    await SP.op.loadSongs();
-    try {
-      const logo = await SP.store.getLogo();
-      if (logo) state.logo = logo.dataUrl;
-    } catch (e) {
-      /* ignore */
-    }
+      // Wire the UI immediately so icons/buttons render and respond without
+      // waiting for data or first-run seeding. bindEvents/hotkeys and icon
+      // injection do not depend on any async data.
+      bindEvents();
+      bindHotkeys();
+      SP.icons.inject(document);
+      state.displayMode = "content";
+      updateClockButtonLabel();
+      updateTimerButton();
+      updateLiveButton();
+      SP.op.populateBooks();
+      SP.op.renderTab("songs");
+      updateShortcutLabels();
 
-    SP.comms.onMessage(handleIncoming);
-    if (SP.comms.isTauri()) {
+      setLoadingText("Loading settings...");
+      await reloadSettings();
+      applyTheme();
+
+      // Paint the loading screen before any heavy first-run work.
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
       try {
-        window.__TAURI__.event.listen("canvas-status", (e) => {
-          state.live = !!e.payload;
-          updateLiveBadge();
-          updateLiveButton();
-        });
-      } catch (err) {
+        const flag = await SP.store.db.settings.get("bible-seeded");
+        if (!flag || flag.value !== true) {
+          setLoadingText("Preparing Bible library (first launch)...");
+          await new Promise((resolve) => setTimeout(resolve, 30));
+        }
+      } catch (e) {
         /* ignore */
       }
-    }
-
-    bindEvents();
-    bindHotkeys();
-    SP.icons.inject(document);
-    SP.op.renderTab("songs");
-    updateShortcutLabels();
-    SP.op.renderSetlist();
-    SP.op.renderUpNext();
-    SP.op.renderPlans();
-    SP.op.updatePreviewZone();
-    SP.op.renderNowShowing();
-    refreshLive();
-    window.setTimeout(() => SP.comms.post({ type: "HELLO", source: "operator" }), 300);
-    window.setInterval(refreshLive, 4000);
-    window.addEventListener("focus", refreshLive);
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") refreshLive();
-    });
-
-    try {
-      const last = await SP.store.db.services.orderBy("updatedAt").last();
-      if (last) {
-        state.service = { id: last.id, name: last.name || "Today's Service", items: last.items || [] };
-        SP.op.setPlanTitle(state.service.name);
-        SP.op.renderSetlist();
-        SP.op.renderUpNext();
-        SP.op.renderPlans();
+      try {
+        await SP.store.ensureBibleSeed();
+      } catch (e) {
+        console.warn("bible seed skipped", e);
       }
-    } catch (e) {
-      /* ignore */
-    }
 
-    postStateResponse();
-    if (SP.op.pushPreviewSettings) SP.op.pushPreviewSettings();
+      setLoadingText("Loading library...");
+      await SP.op.loadTranslations();
+      if (SP.op.resetScripturePickers) await SP.op.resetScripturePickers();
+      await SP.op.loadSongs();
+      try {
+        const logo = await SP.store.getLogo();
+        if (logo) state.logo = logo.dataUrl;
+      } catch (e) {
+        /* ignore */
+      }
+
+      SP.comms.onMessage(handleIncoming);
+      if (SP.comms.isTauri()) {
+        try {
+          window.__TAURI__.event.listen("canvas-status", (e) => {
+            state.live = !!e.payload;
+            updateLiveBadge();
+            updateLiveButton();
+          });
+        } catch (err) {
+          /* ignore */
+        }
+      }
+
+      SP.op.renderTab("songs");
+      updateShortcutLabels();
+      SP.op.renderSetlist();
+      SP.op.renderUpNext();
+      SP.op.renderPlans();
+      SP.op.updatePreviewZone();
+      SP.op.renderNowShowing();
+      refreshLive();
+      window.setTimeout(() => SP.comms.post({ type: "HELLO", source: "operator" }), 300);
+      window.setInterval(refreshLive, 4000);
+      window.addEventListener("focus", refreshLive);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") refreshLive();
+      });
+
+      try {
+        const last = await SP.store.db.services.orderBy("updatedAt").last();
+        if (last) {
+          state.service = { id: last.id, name: last.name || "Today's Service", items: last.items || [] };
+          SP.op.setPlanTitle(state.service.name);
+          SP.op.renderSetlist();
+          SP.op.renderUpNext();
+          SP.op.renderPlans();
+        }
+      } catch (e) {
+        /* ignore */
+      }
+
+      postStateResponse();
+      if (SP.op.pushPreviewSettings) SP.op.pushPreviewSettings();
+    } catch (e) {
+      console.error("startup error", e);
+    } finally {
+      hideLoading();
+    }
   }
 
   /* ---------- Events ---------- */
@@ -815,9 +852,12 @@
     clearCanvasOnly
   };
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
+  // Run init only after all sibling module scripts (operator-library,
+  // operator-service, operator-plans, operator-utils) have executed, since
+  // init wires the UI synchronously before awaiting.
+  if (document.readyState === "complete") {
     init();
+  } else {
+    window.addEventListener("load", init, { once: true });
   }
 })();
