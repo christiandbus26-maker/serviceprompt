@@ -567,13 +567,17 @@
   function handleIncoming(msg) {
     if (msg.type === "HELLO" && msg.source === "canvas") {
       state.lastBeat = Date.now();
-      state.live = true;
-      updateLiveBadge();
-      updateLiveButton();
+      // On desktop, liveness is decided from the window's visibility
+      // (canvas_status), not by the canvas announcing itself.
+      if (!SP.comms.isTauri()) {
+        state.live = true;
+        updateLiveBadge();
+        updateLiveButton();
+      }
       reloadSettings().then(postStateResponse);
     } else if (msg.type === "HEARTBEAT" && msg.source === "canvas") {
       state.lastBeat = Date.now();
-      if (!state.live) {
+      if (!SP.comms.isTauri() && !state.live) {
         state.live = true;
         updateLiveBadge();
         updateLiveButton();

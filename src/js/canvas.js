@@ -573,43 +573,54 @@
       window.addEventListener("load", handshake);
     } else {
       SP.comms.onMessage(handle);
-      // The canvas window is pre-created hidden. It must stay completely silent
-      // (no HELLO/heartbeat) until the operator actually shows it via Go Live,
-      // otherwise the operator marks it live at launch.
-      let announced = false;
-      const resync = () => {
-        SP.comms.post({ type: "HELLO", source: "canvas" });
+      const requestState = () => {
         SP.comms.post({ type: "STATE_REQUEST" });
         reportSize();
-      };
-      const announce = () => {
-        announced = true;
-        startHeartbeat();
-        resync();
       };
       window.addEventListener("resize", debounce(reportSize, 120));
       window.addEventListener("pagehide", () =>
         SP.comms.post({ type: "GOODBYE", source: "canvas" })
       );
-      // Recover if the window was frozen/occluded or restored from bfcache.
-      window.addEventListener("pageshow", (e) => {
-        if (e.persisted && announced) resync();
-      });
 
-      // Self-heal: while live and visible, periodically re-request state.
-      window.setInterval(() => {
-        if (announced && document.visibilityState === "visible") {
-          SP.comms.post({ type: "STATE_REQUEST" });
-        }
-      }, 4000);
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") announce();
-        else stopHeartbeat();
-      });
-      // Go Live shows + focuses the window, which fires focus: start reporting.
-      window.addEventListener("focus", announce);
-      // If the window is already visible/focused when created, start now.
-      if (document.visibilityState === "visible" && document.hasFocus()) announce();
+      if (SP.comms.isTauri()) {
+        // Desktop: liveness is decided by the operator purely from the canvas
+        // window's visibility (Rust canvas_status). The canvas must NOT send
+        // HELLO/heartbeat here, or the operator would flip to "End Live" at
+        // launch even though nothing was opened. It only fetches state so it
+        // can render whenever the operator shows it.
+        window.addEventListener("load", requestState);
+        window.addEventListener("focus", requestState);
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") requestState();
+        });
+        window.setInterval(() => {
+          if (document.visibilityState === "visible") SP.comms.post({ type: "STATE_REQUEST" });
+        }, 4000);
+      } else {
+        // Browser: HELLO + heartbeat drive liveness across windows.
+        const resync = () => {
+          SP.comms.post({ type: "HELLO", source: "canvas" });
+          requestState();
+        };
+        window.setTimeout(resync, 300);
+        window.addEventListener("load", resync);
+        startHeartbeat();
+        window.setInterval(() => {
+          if (document.visibilityState === "visible") SP.comms.post({ type: "STATE_REQUEST" });
+        }, 4000);
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") {
+            startHeartbeat();
+            resync();
+          } else {
+            stopHeartbeat();
+          }
+        });
+        window.addEventListener("focus", resync);
+        window.addEventListener("pageshow", (e) => {
+          if (e.persisted) resync();
+        });
+      }
     }
 
     // Seed bibles in the background; rendered content is supplied by the
