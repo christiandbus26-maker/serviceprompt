@@ -607,6 +607,15 @@
     if (el) el.hidden = true;
   }
 
+  function setLoadingProgress(pct, text) {
+    const p = Math.max(0, Math.min(100, Math.round(pct)));
+    const fill = $("loading-fill");
+    if (fill) fill.style.width = p + "%";
+    const pctEl = $("loading-percent");
+    if (pctEl) pctEl.textContent = p + "%";
+    if (text != null) setLoadingText(text);
+  }
+
   async function init() {
     try {
       // Wire the UI immediately so icons/buttons render and respond without
@@ -623,32 +632,27 @@
       SP.op.renderTab("songs");
       updateShortcutLabels();
 
-      setLoadingText("Loading settings...");
+      setLoadingProgress(3, "Loading settings...");
       await reloadSettings();
       applyTheme();
 
-      // Paint the loading screen before any heavy first-run work.
+      // Paint the progress bar before any heavy first-run work.
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
       try {
-        const flag = await SP.store.db.settings.get("bible-seeded");
-        if (!flag || flag.value !== true) {
-          setLoadingText("Preparing Bible library (first launch)...");
-          await new Promise((resolve) => setTimeout(resolve, 30));
-        }
-      } catch (e) {
-        /* ignore */
-      }
-      try {
-        await SP.store.ensureBibleSeed();
+        await SP.store.ensureBibleSeed((p, text) => {
+          setLoadingProgress(8 + p * 72, text || "Preparing Bible library...");
+        });
       } catch (e) {
         console.warn("bible seed skipped", e);
       }
 
-      setLoadingText("Loading library...");
+      setLoadingProgress(82, "Loading translations...");
       await SP.op.loadTranslations();
       if (SP.op.resetScripturePickers) await SP.op.resetScripturePickers();
+      setLoadingProgress(90, "Loading song library...");
       await SP.op.loadSongs();
+      setLoadingProgress(96, "Loading logo...");
       try {
         const logo = await SP.store.getLogo();
         if (logo) state.logo = logo.dataUrl;
@@ -699,9 +703,12 @@
 
       postStateResponse();
       if (SP.op.pushPreviewSettings) SP.op.pushPreviewSettings();
+      setLoadingProgress(100, "Ready");
     } catch (e) {
       console.error("startup error", e);
     } finally {
+      // Brief pause so the completed bar is visible before dismissal.
+      await new Promise((resolve) => setTimeout(resolve, 150));
       hideLoading();
     }
   }

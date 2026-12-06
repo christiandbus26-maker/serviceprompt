@@ -1111,3 +1111,29 @@ input[type="color"]::-webkit-color-swatch {
   color: var(--text-2);
   letter-spacing: 0.01em;
 }
+
+/* Loading progress bar */
+.loading-box {
+  width: min(360px, 84vw);
+}
+.loading-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-1);
+}
+.loading-track {
+  width: 100%;
+  height: 8px;
+}
+.loading-meta {
+  width: 100%;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-hover);
+}
+.loading-text {
+  width: 100%;
+  text-align: left;
+  min-height: 16px;
+}

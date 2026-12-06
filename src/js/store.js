@@ -28,14 +28,23 @@
     );
   }
 
-  async function ensureBibleSeed() {
+  async function ensureBibleSeed(onProgress) {
+    const report = typeof onProgress === "function" ? onProgress : function () {};
     const flag = await db.settings.get("bible-seeded");
-    if (flag && flag.value === true) return { seeded: true };
+    if (flag && flag.value === true) {
+      report(1, "Bible library ready");
+      return { seeded: true };
+    }
+    const codes = ["KJV", "WEB"];
     const result = { kjv: 0, web: 0 };
-    for (const code of ["KJV", "WEB"]) {
+    for (let ci = 0; ci < codes.length; ci++) {
+      const code = codes[ci];
       try {
+        report(ci / codes.length, "Loading " + code + " Bible...");
         const res = await fetch("assets/bibles/" + code.toLowerCase() + ".json");
         if (!res.ok) throw new Error("fetch failed");
+        // Yield so the startup progress bar can render before the parse.
+        await new Promise((r) => setTimeout(r, 0));
         const data = await res.json();
         const verses = data.verses.map((v) => ({
           translation: code,
@@ -47,6 +56,9 @@
         const CHUNK = 5000;
         for (let i = 0; i < verses.length; i += CHUNK) {
           await db.scriptures.bulkPut(verses.slice(i, i + CHUNK));
+          const done = Math.min(verses.length, i + CHUNK);
+          report((ci + done / verses.length) / codes.length, "Saving " + code + " (" + done + "/" + verses.length + ")");
+          await new Promise((r) => setTimeout(r, 0));
         }
         result[code.toLowerCase()] = verses.length;
       } catch (e) {
@@ -54,6 +66,7 @@
       }
     }
     await db.settings.put({ key: "bible-seeded", value: true });
+    report(1, "Bible library ready");
     return result;
   }
 

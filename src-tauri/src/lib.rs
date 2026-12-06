@@ -37,6 +37,24 @@ fn open_canvas(app: AppHandle) -> Result<bool, String> {
         .min_inner_size(480.0, 300.0)
         .build()
         .map_err(|e| e.to_string())?;
+
+    // Attach the close handler to the lazily-created canvas window so a manual
+    // close hides (never destroys) the webview, avoiding a blank/unresponsive
+    // window on relaunch.
+    let handle = app.clone();
+    let win_for_close = win.clone();
+    win.on_window_event(move |event| match event {
+        WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
+            let _ = win_for_close.hide();
+            let _ = handle.emit_to(MAIN_LABEL, EVENT_CANVAS_STATUS, false);
+        }
+        WindowEvent::Destroyed => {
+            let _ = handle.emit_to(MAIN_LABEL, EVENT_CANVAS_STATUS, false);
+        }
+        _ => {}
+    });
+
     let _ = win.show();
     let _ = win.set_focus();
     Ok(true)
@@ -197,26 +215,6 @@ fn parse_sqlite_bible(path: String) -> Result<Vec<VerseRow>, String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .setup(|app| {
-            if let Some(canvas) = app.get_webview_window(CANVAS_LABEL) {
-                let handle = app.handle().clone();
-                let win = canvas.clone();
-                canvas.on_window_event(move |event| match event {
-                    WindowEvent::CloseRequested { api, .. } => {
-                        // Never destroy the canvas webview (a destroyed window
-                        // renders white and cannot be reopened). Hide instead.
-                        api.prevent_close();
-                        let _ = win.hide();
-                        let _ = handle.emit_to(MAIN_LABEL, EVENT_CANVAS_STATUS, false);
-                    }
-                    WindowEvent::Destroyed => {
-                        let _ = handle.emit_to(MAIN_LABEL, EVENT_CANVAS_STATUS, false);
-                    }
-                    _ => {}
-                });
-            }
-            Ok(())
-        })
         .invoke_handler(tauri::generate_handler![
             open_canvas,
             close_canvas,
