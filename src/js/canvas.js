@@ -573,42 +573,43 @@
       window.addEventListener("load", handshake);
     } else {
       SP.comms.onMessage(handle);
+      // The canvas window is pre-created hidden. It must stay completely silent
+      // (no HELLO/heartbeat) until the operator actually shows it via Go Live,
+      // otherwise the operator marks it live at launch.
+      let announced = false;
       const resync = () => {
         SP.comms.post({ type: "HELLO", source: "canvas" });
         SP.comms.post({ type: "STATE_REQUEST" });
         reportSize();
       };
-      window.setTimeout(resync, 300);
-      window.addEventListener("load", reportSize);
-      window.addEventListener(
-        "resize",
-        debounce(reportSize, 120)
-      );
+      const announce = () => {
+        announced = true;
+        startHeartbeat();
+        resync();
+      };
+      window.addEventListener("resize", debounce(reportSize, 120));
       window.addEventListener("pagehide", () =>
         SP.comms.post({ type: "GOODBYE", source: "canvas" })
       );
       // Recover if the window was frozen/occluded or restored from bfcache.
       window.addEventListener("pageshow", (e) => {
-        if (e.persisted) resync();
+        if (e.persisted && announced) resync();
       });
 
-      startHeartbeat();
-      // Self-heal: periodically re-request state in case a message was missed
-      // (operator reloading, app backgrounded, or a dropped window event).
+      // Self-heal: while live and visible, periodically re-request state.
       window.setInterval(() => {
-        if (document.visibilityState === "visible") {
+        if (announced && document.visibilityState === "visible") {
           SP.comms.post({ type: "STATE_REQUEST" });
         }
       }, 4000);
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") {
-          startHeartbeat();
-          resync();
-        } else {
-          stopHeartbeat();
-        }
+        if (document.visibilityState === "visible") announce();
+        else stopHeartbeat();
       });
-      window.addEventListener("focus", resync);
+      // Go Live shows + focuses the window, which fires focus: start reporting.
+      window.addEventListener("focus", announce);
+      // If the window is already visible/focused when created, start now.
+      if (document.visibilityState === "visible" && document.hasFocus()) announce();
     }
 
     // Seed bibles in the background; rendered content is supplied by the

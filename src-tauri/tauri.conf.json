@@ -18,6 +18,16 @@
         "minWidth": 1000,
         "minHeight": 640,
         "center": true
+      },
+      {
+        "label": "canvas",
+        "title": "ServicePrompt - Canvas",
+        "url": "canvas.html",
+        "width": 1024,
+        "height": 640,
+        "minWidth": 480,
+        "minHeight": 300,
+        "visible": false
       }
     ],
     "security": {
