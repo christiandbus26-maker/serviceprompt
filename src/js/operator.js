@@ -40,20 +40,22 @@
 
   function toast(message, type) {
     const wrap = $("toast-wrap");
+    if (!wrap) return;
     const el = document.createElement("div");
     el.className = "toast " + (type || "");
+    const iconName = type === "err" ? "circle-x" : type === "ok" ? "check" : "info-circle";
+    const LIFE = 2800;
+    el.style.setProperty("--toast-ms", LIFE + "ms");
     el.innerHTML =
-      '<span class="icon" data-icon="' +
-      (type === "err" ? "circle-x" : type === "ok" ? "check" : "info-circle") +
-      '"></span><span>' +
-      esc(message) +
-      "</span>";
+      '<span class="toast__icon"><span class="icon" data-icon="' + iconName + '"></span></span>' +
+      '<span class="toast__msg">' + esc(message) + "</span>" +
+      '<span class="toast__bar"></span>';
     wrap.appendChild(el);
     SP.icons.inject(el);
     window.setTimeout(() => {
       el.classList.add("leaving");
-      window.setTimeout(() => el.remove(), 260);
-    }, 2600);
+      window.setTimeout(() => el.remove(), 210);
+    }, LIFE);
   }
 
   function openModalById(id) {
