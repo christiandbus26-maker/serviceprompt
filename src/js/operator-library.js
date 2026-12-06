@@ -28,13 +28,15 @@
       return;
     }
     footer.style.display = "flex";
+    const importBtn = op.$("btn-import-item");
+    if (importBtn) importBtn.classList.toggle("btn-accent", tab === "scripture");
     if (tab === "songs") {
       setFooterBtn(op.$("btn-new-item"), true, "New song", "plus");
       setFooterBtn(op.$("btn-import-item"), true, "Import", "download");
       setFooterBtn(op.$("btn-export-item"), true, "Export", "upload");
     } else if (tab === "scripture") {
       setFooterBtn(op.$("btn-new-item"), false);
-      setFooterBtn(op.$("btn-import-item"), true, "Import Bible", "book");
+      setFooterBtn(op.$("btn-import-item"), true, "Import Bible Translation", "book");
       setFooterBtn(op.$("btn-export-item"), false);
     } else {
       setFooterBtn(op.$("btn-new-item"), true, "New note", "plus");
@@ -359,7 +361,11 @@
     BBE: "Bible in Basic English",
     DBY: "Darby Bible",
     LEB: "Lexham English Bible",
-    GNT: "Good News Translation"
+    GNT: "Good News Translation",
+    NIRV: "New International Reader's Version",
+    ADB: "Ang Dating Biblia",
+    ASND: "Ang Salita ng Diyos",
+    MBB: "Magandang Balita Biblia"
   };
 
   let scriptureChapter = 1;
@@ -755,7 +761,53 @@
     op.closeModals();
   }
 
+  function defaultTranslationName(code) {
+    return TRANSLATION_NAMES[String(code).toUpperCase()] || code;
+  }
+
+  function openRenameTranslation() {
+    const code = op.$("translation-select").value;
+    if (!code) return;
+    const names = (op.currentSettings() && op.currentSettings().translations) || {};
+    op.$("rename-translation-code").value = code;
+    op.$("rename-translation-name").value = names[code] || defaultTranslationName(code);
+    op.openModalById("rename-translation-modal");
+    setTimeout(() => op.$("rename-translation-name").focus(), 40);
+  }
+
+  async function applyTranslationName(code, name) {
+    const clean = String(name || "").trim();
+    const translations = Object.assign({}, (op.currentSettings() && op.currentSettings().translations) || {});
+    if (!clean || clean === defaultTranslationName(code)) delete translations[code];
+    else translations[code] = clean;
+    await op.saveSettings({ translations });
+    await loadTranslations();
+    op.closeModals();
+    op.toast("Bible name updated", "ok");
+  }
+
+  async function saveRenameTranslation() {
+    const code = op.$("rename-translation-code").value;
+    if (!code) return;
+    await applyTranslationName(code, op.$("rename-translation-name").value);
+  }
+
+  async function resetRenameTranslation() {
+    const code = op.$("rename-translation-code").value;
+    if (!code) return;
+    await applyTranslationName(code, defaultTranslationName(code));
+  }
+
   function bindScripturePickers() {
+    op.$("btn-edit-translation").addEventListener("click", openRenameTranslation);
+    op.$("btn-rename-translation-save").addEventListener("click", saveRenameTranslation);
+    op.$("btn-rename-translation-reset").addEventListener("click", resetRenameTranslation);
+    op.$("rename-translation-name").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        saveRenameTranslation();
+      }
+    });
     op.$("chapter-trigger").addEventListener("click", (e) => {
       e.stopPropagation();
       toggleNumPanel("chapter-panel");
@@ -788,6 +840,7 @@
     exportSongs,
     importSongs,
     loadTranslations,
+    openRenameTranslation,
     populateBooks,
     fetchScripture,
     renderChapterPicker,

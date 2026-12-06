@@ -28,6 +28,45 @@
     );
   }
 
+  const BIBLE_SEED_FILES = [
+    { code: "KJV", file: "kjv.json", name: "King James Version" },
+    { code: "WEB", file: "web.json", name: "World English Bible" },
+    { code: "NKJV", file: "NKJV.xml", name: "New King James Version" },
+    { code: "NIV", file: "NIV.xml", name: "New International Version" },
+    { code: "ESV", file: "ESV.xml", name: "English Standard Version" },
+    { code: "NASB", file: "NASB.xml", name: "New American Standard Bible" },
+    { code: "NLT", file: "NLT.xml", name: "New Living Translation" },
+    { code: "AMP", file: "AMP_2001.xml", name: "Amplified Bible" },
+    { code: "MSG", file: "MSG.xml", name: "The Message" },
+    { code: "NIRV", file: "NIRV.xml", name: "New International Reader's Version" },
+    { code: "ADB", file: "ANG DATING BIBLIA.xml", name: "Ang Dating Biblia" },
+    { code: "ASND", file: "ASND_Ang Salita ng Diyos.xml", name: "Ang Salita ng Diyos" },
+    { code: "MBB", file: "MBBTAGALOG.xml", name: "Magandang Balita Biblia" }
+  ];
+
+  async function parseSeedFile(entry) {
+    const url = "assets/bibles/" + encodeURIComponent(entry.file);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("fetch failed for " + entry.file);
+    await new Promise((r) => setTimeout(r, 0));
+    const ext = entry.file.split(".").pop().toLowerCase();
+    if (ext === "json") {
+      const data = await res.json();
+      return data.verses.map((v) => ({
+        translation: entry.code,
+        book: v[0],
+        chapter: v[1],
+        verse: v[2],
+        text: v[3]
+      }));
+    }
+    if (SP.bibleImport && SP.bibleImport.parseFile) {
+      const content = await res.text();
+      return await SP.bibleImport.parseFile(entry.file, content, entry.code);
+    }
+    throw new Error("XML parser unavailable");
+  }
+
   async function ensureBibleSeed(onProgress) {
     const report = typeof onProgress === "function" ? onProgress : function () {};
     const flag = await db.settings.get("bible-seeded");
@@ -35,34 +74,26 @@
       report(1, "Bible library ready");
       return { seeded: true };
     }
-    const codes = ["KJV", "WEB"];
-    const result = { kjv: 0, web: 0 };
-    for (let ci = 0; ci < codes.length; ci++) {
-      const code = codes[ci];
+    const files = BIBLE_SEED_FILES;
+    const result = {};
+    for (let ci = 0; ci < files.length; ci++) {
+      const entry = files[ci];
       try {
-        report(ci / codes.length, "Loading " + code + " Bible...");
-        const res = await fetch("assets/bibles/" + code.toLowerCase() + ".json");
-        if (!res.ok) throw new Error("fetch failed");
-        // Yield so the startup progress bar can render before the parse.
-        await new Promise((r) => setTimeout(r, 0));
-        const data = await res.json();
-        const verses = data.verses.map((v) => ({
-          translation: code,
-          book: v[0],
-          chapter: v[1],
-          verse: v[2],
-          text: v[3]
-        }));
+        report(ci / files.length, "Loading " + entry.name + "...");
+        const verses = await parseSeedFile(entry);
         const CHUNK = 5000;
         for (let i = 0; i < verses.length; i += CHUNK) {
           await db.scriptures.bulkPut(verses.slice(i, i + CHUNK));
           const done = Math.min(verses.length, i + CHUNK);
-          report((ci + done / verses.length) / codes.length, "Saving " + code + " (" + done + "/" + verses.length + ")");
+          report(
+            (ci + done / (verses.length || 1)) / files.length,
+            "Saving " + entry.code + " (" + done + "/" + verses.length + ")"
+          );
           await new Promise((r) => setTimeout(r, 0));
         }
-        result[code.toLowerCase()] = verses.length;
+        result[entry.code] = verses.length;
       } catch (e) {
-        console.error("bible seed failed for " + code, e);
+        console.error("bible seed failed for " + entry.code, e);
       }
     }
     await db.settings.put({ key: "bible-seeded", value: true });

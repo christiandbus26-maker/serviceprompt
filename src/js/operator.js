@@ -47,9 +47,14 @@
     const LIFE = 2800;
     el.style.setProperty("--toast-ms", LIFE + "ms");
     el.innerHTML =
-      '<span class="toast__icon"><span class="icon" data-icon="' + iconName + '"></span></span>' +
-      '<span class="toast__msg">' + esc(message) + "</span>" +
-      '<span class="toast__bar"></span>';
+      '<span class="toast__icon">' +
+      '<svg class="toast__ring" viewBox="0 0 36 36" aria-hidden="true">' +
+      '<circle class="toast__ring-track" cx="18" cy="18" r="16"></circle>' +
+      '<circle class="toast__ring-fill" cx="18" cy="18" r="16"></circle>' +
+      "</svg>" +
+      '<span class="icon" data-icon="' + iconName + '"></span>' +
+      "</span>" +
+      '<span class="toast__msg">' + esc(message) + "</span>";
     wrap.appendChild(el);
     SP.icons.inject(el);
     window.setTimeout(() => {
@@ -188,7 +193,7 @@
     btn.classList.toggle("btn-clear-canvas", live);
     const text = live ? "End Live" : "Go Live";
     if (label.textContent !== text) label.textContent = text;
-    const name = live ? "square" : "player-play";
+    const name = live ? "device-desktop-cancel" : "player-play";
     if (icon.getAttribute("data-icon") !== name) {
       icon.setAttribute("data-icon", name);
       SP.icons.inject(btn);

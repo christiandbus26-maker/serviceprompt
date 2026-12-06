@@ -182,6 +182,21 @@
   display: block;
 }
 
+.select-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.select-edit select {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.select-edit .icon-btn {
+  flex: 0 0 auto;
+  min-height: 32px;
+  width: 32px;
+}
+
 /* Chapter / verse grid pickers */
 .scripture-pick .picker-row {
   grid-template-columns: 1fr;
@@ -409,60 +424,82 @@ html[data-theme="light"] #preview {
 
 /* Canvas status banner */
 .now-status {
+  --ns-accent: var(--text-3);
+  --ns-soft: rgba(255, 255, 255, 0.05);
   display: flex;
   flex-direction: column;
   gap: 12px;
   margin: 12px 12px 0;
-  padding: 14px;
-  border-radius: var(--radius);
+  padding: 16px;
+  border-radius: 16px;
   border: 1px solid var(--border-strong);
-  background: var(--bg-elevated);
+  background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-panel) 100%);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 .now-status[data-state="live"] {
-  border-color: rgba(34, 197, 94, 0.55);
-  background: rgba(34, 197, 94, 0.1);
+  --ns-accent: #22c55e;
+  --ns-soft: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.4);
+  box-shadow: 0 12px 34px rgba(34, 197, 94, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 .now-status[data-state="empty"] {
-  border-color: var(--border-strong);
+  --ns-accent: var(--text-2);
 }
 .now-status[data-state="offline"] {
-  border-color: rgba(239, 68, 68, 0.5);
-  background: rgba(239, 68, 68, 0.08);
+  --ns-accent: #ef4444;
+  --ns-soft: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.38);
+  box-shadow: 0 12px 30px rgba(239, 68, 68, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 .now-status__head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 .now-status__icon {
-  width: 36px;
-  height: 36px;
+  width: 42px;
+  height: 42px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--bg-panel);
-  color: var(--text-2);
+  background: var(--ns-soft);
+  color: var(--ns-accent);
   flex: 0 0 auto;
+  box-shadow: 0 0 0 1px var(--ns-soft) inset;
+}
+.now-status__icon svg {
+  width: 21px;
+  height: 21px;
 }
 .now-status[data-state="live"] .now-status__icon {
-  color: #22c55e;
-}
-.now-status[data-state="offline"] .now-status__icon {
-  color: #ef4444;
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.35), inset 0 0 0 1px rgba(34, 197, 94, 0.35);
 }
 .now-status__meta {
   min-width: 0;
 }
 .now-status__title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
+  letter-spacing: 0.01em;
   color: var(--text-1);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.now-status__title::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ns-accent);
+  box-shadow: 0 0 8px var(--ns-accent);
+  flex: 0 0 auto;
 }
 .now-status__sub {
   font-size: 12px;
   color: var(--text-2);
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 /* Preview vs canvas match indicator (inside the status banner) */

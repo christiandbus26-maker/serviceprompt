@@ -88,7 +88,11 @@ const iconNames = [
   "square",
   "circle-x",
   "check",
-  "info-circle"
+  "info-circle",
+  "clear-all",
+  "clock-stop",
+  "device-desktop-cancel",
+  "device-desktop-share"
 ];
 
 const icons = iconNames.map((name) => ({

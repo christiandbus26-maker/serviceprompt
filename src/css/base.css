@@ -210,6 +210,17 @@ textarea {
   background: linear-gradient(180deg, var(--accent) 0%, var(--accent-active) 100%);
 }
 
+.btn-accent {
+  background: linear-gradient(180deg, var(--accent-soft) 0%, var(--bg-panel) 100%);
+  border-color: var(--accent);
+  color: var(--accent-hover);
+}
+.btn-accent:hover {
+  background: linear-gradient(180deg, var(--accent-soft-strong) 0%, var(--accent-soft-strong) 100%);
+  border-color: var(--accent-hover);
+  color: var(--text-1);
+}
+
 .btn-clear-canvas {
   background: linear-gradient(180deg, var(--red-soft) 0%, var(--bg-panel) 100%);
   border-color: var(--red);
@@ -490,27 +501,42 @@ textarea {
 /* Tabs */
 .tabs {
   display: flex;
+  flex-wrap: nowrap;
   gap: 2px;
-  padding: 4px;
+  padding: 3px;
   background: var(--bg-elevated);
   border-radius: var(--radius-sm);
 }
 .tab {
   flex: 1 1 0;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 32px;
-  border-radius: 4px;
-  font-size: 12px;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 5px;
+  border-radius: 7px;
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
   color: var(--text-2);
   transition: background var(--speed-fast) var(--ease-in), color var(--speed-fast) var(--ease-in);
 }
 .tab svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+}
+.tab-label {
+  min-width: 0;
+  white-space: nowrap;
+}
+@media (max-width: 1200px) {
+  .tab > span[data-icon] {
+    display: none;
+  }
 }
 .tab:hover {
   color: var(--text-1);
@@ -655,8 +681,8 @@ html[data-theme="light"] .modal-overlay {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
-  padding: 9px 18px 9px 10px;
+  min-height: 46px;
+  padding: 9px 20px 9px 10px;
   border-radius: 999px;
   overflow: hidden;
   background: linear-gradient(180deg, rgba(32, 36, 46, 0.97), rgba(20, 23, 30, 0.97));
@@ -682,32 +708,46 @@ html[data-theme="light"] .modal-overlay {
   --toast-soft: rgba(239, 68, 68, 0.24);
 }
 .toast__icon {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   flex: 0 0 auto;
   color: var(--toast-accent);
   background: var(--toast-soft);
 }
-.toast__icon svg {
+.toast__icon .icon svg {
   width: 17px;
   height: 17px;
 }
 .toast__msg {
   line-height: 1.3;
 }
-.toast__bar {
+.toast__ring {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 3px;
+  inset: 0;
   width: 100%;
-  background: var(--toast-accent);
-  transform-origin: left center;
-  animation: toast-bar var(--toast-ms, 2800ms) linear forwards;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.toast__ring-track,
+.toast__ring-fill {
+  fill: none;
+  stroke-width: 2.5;
+}
+.toast__ring-track {
+  stroke: rgba(255, 255, 255, 0.16);
+}
+.toast__ring-fill {
+  stroke: var(--toast-accent);
+  stroke-linecap: round;
+  stroke-dasharray: 100.53;
+  stroke-dashoffset: 0;
+  animation: toast-ring var(--toast-ms, 2800ms) linear forwards;
 }
 @keyframes toast-in {
   from {
@@ -719,12 +759,12 @@ html[data-theme="light"] .modal-overlay {
     opacity: 1;
   }
 }
-@keyframes toast-bar {
+@keyframes toast-ring {
   from {
-    transform: scaleX(1);
+    stroke-dashoffset: 0;
   }
   to {
-    transform: scaleX(0);
+    stroke-dashoffset: 100.53;
   }
 }
 .toast.leaving {

@@ -34,14 +34,14 @@
 
   <div class="toolbar">
     <div class="toolbar-left">
-      <button id="btn-send-canvas" class="btn btn-primary btn-lg"><span data-icon="send"></span> Send to Canvas</button>
-      <button id="btn-clear-canvas" class="btn btn-lg"><span data-icon="square"></span> Clear Canvas</button>
-      <button id="btn-clear-preview" class="btn btn-lg"><span data-icon="eraser"></span> Clear Preview</button>
+      <button id="btn-send-canvas" class="btn btn-primary btn-lg"><span data-icon="device-desktop-share"></span> Send to Canvas</button>
+      <button id="btn-clear-canvas" class="btn btn-lg"><span data-icon="clear-all"></span> Clear Canvas</button>
+      <button id="btn-clear-preview" class="btn btn-lg"><span data-icon="clear-all"></span> Clear Preview</button>
       <button id="btn-clock" class="btn btn-lg"><span data-icon="clock"></span> <span id="clock-label">Add Clock to Preview</span></button>
       <button id="btn-timer" class="btn btn-lg"><span data-icon="stopwatch"></span> <span id="timer-btn-label">Create Timer</span></button>
       <button id="btn-timer-run" class="btn btn-lg" style="display:none"><span id="timer-run-icon" data-icon="player-play"></span> <span id="timer-run-label">Start Timer</span></button>
-      <button id="btn-timer-reset" class="btn btn-lg" style="display:none"><span data-icon="reload"></span> Reset</button>
-      <button id="btn-timer-stop" class="btn btn-lg" style="display:none"><span data-icon="square"></span> Stop</button>
+      <button id="btn-timer-reset" class="btn btn-lg" style="display:none"><span data-icon="reload"></span> Reset Timer</button>
+      <button id="btn-timer-stop" class="btn btn-lg" style="display:none"><span data-icon="clock-stop"></span> Stop Timer</button>
     </div>
     <div class="toolbar-right">
       <span id="live-badge" class="badge badge-offline"><span class="dot"></span><span id="live-label">Offline</span></span>
@@ -51,12 +51,12 @@
 
   <main class="app-main">
     <section class="col col-left card">
-      <div class="panel-title"><span data-icon="music"></span> Library</div>
+      <div class="panel-title">Library</div>
       <div class="tabs" style="margin:10px 12px 0">
-        <button class="tab active" data-tab="songs"><span data-icon="music"></span> Songs</button>
-        <button class="tab" data-tab="scripture"><span data-icon="book"></span> Scripture</button>
-        <button class="tab" data-tab="notes"><span data-icon="speakerphone"></span> Notes</button>
-        <button class="tab" data-tab="plans"><span data-icon="list-check"></span> Plans</button>
+        <button class="tab active" data-tab="songs"><span data-icon="music"></span> <span class="tab-label">Songs</span></button>
+        <button class="tab" data-tab="scripture"><span data-icon="book"></span> <span class="tab-label">Scripture</span></button>
+        <button class="tab" data-tab="notes"><span data-icon="speakerphone"></span> <span class="tab-label">Notes</span></button>
+        <button class="tab" data-tab="plans"><span data-icon="list-check"></span> <span class="tab-label">Plans</span></button>
       </div>
 
       <div class="lib-search">
@@ -70,7 +70,10 @@
         <div class="row">
           <div>
             <label for="translation-select">Translation</label>
-            <select id="translation-select" style="width:100%"></select>
+            <div class="select-edit">
+              <select id="translation-select" style="width:100%"></select>
+              <button type="button" id="btn-edit-translation" class="icon-btn" title="Edit Bible name" data-icon="pencil"></button>
+            </div>
           </div>
           <div>
             <label for="book-select">Book</label>
@@ -500,6 +503,30 @@
       <div class="modal-footer">
         <button id="btn-import-pick" class="btn"><span data-icon="folder-open"></span> Choose file</button>
         <button id="btn-import-start" class="btn btn-primary"><span class="spinner" id="import-spinner" hidden></span><span id="import-btn-label">Import</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Bible name modal -->
+  <div class="modal-overlay" id="rename-translation-modal">
+    <div class="modal" role="dialog" aria-modal="true" style="max-width:420px">
+      <div class="modal-header">
+        <h2>Edit Bible Name</h2>
+        <button class="icon-btn" data-close data-icon="x"></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label>Translation code</label>
+          <input id="rename-translation-code" type="text" readonly />
+        </div>
+        <div class="form-row">
+          <label for="rename-translation-name">Display name</label>
+          <input id="rename-translation-name" type="text" placeholder="e.g. New Living Translation" autocomplete="off" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-rename-translation-reset" class="btn">Reset to default</button>
+        <button id="btn-rename-translation-save" class="btn btn-primary"><span data-icon="check"></span> Save</button>
       </div>
     </div>
   </div>
