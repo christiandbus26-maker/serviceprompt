@@ -67,6 +67,14 @@
     throw new Error("XML parser unavailable");
   }
 
+  async function isBibleSeeded() {
+    const flag = await db.settings.get("bible-seeded");
+    if (flag && flag.value === true) return true;
+    const codes = await db.settings.get("bible-seeded-codes");
+    const have = Array.isArray(codes && codes.value) ? codes.value : [];
+    return BIBLE_SEED_FILES.every((f) => have.includes(f.code));
+  }
+
   async function ensureBibleSeed(onProgress) {
     const report = typeof onProgress === "function" ? onProgress : function () {};
     const flag = await db.settings.get("bible-seeded");
@@ -76,8 +84,14 @@
     }
     const files = BIBLE_SEED_FILES;
     const result = {};
+    const doneFlag = (await db.settings.get("bible-seeded-codes")) || { key: "bible-seeded-codes", value: [] };
+    const done = new Set(Array.isArray(doneFlag.value) ? doneFlag.value : []);
     for (let ci = 0; ci < files.length; ci++) {
       const entry = files[ci];
+      if (done.has(entry.code)) {
+        report(ci / files.length, entry.name + " ready");
+        continue;
+      }
       try {
         report(ci / files.length, "Loading " + entry.name + "...");
         const verses = await parseSeedFile(entry);
@@ -92,6 +106,8 @@
           await new Promise((r) => setTimeout(r, 0));
         }
         result[entry.code] = verses.length;
+        done.add(entry.code);
+        await db.settings.put({ key: "bible-seeded-codes", value: Array.from(done) });
       } catch (e) {
         console.error("bible seed failed for " + entry.code, e);
       }
@@ -175,6 +191,7 @@
     db,
     BOOKS,
     makeId,
+    isBibleSeeded,
     ensureBibleSeed,
     listTranslations,
     getVerses,

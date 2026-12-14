@@ -650,12 +650,15 @@
       // Paint the progress bar before any heavy first-run work.
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
+      // Check seed state up front but do NOT block startup on parsing bibles.
+      // Seeding 11+ translations is heavy; run it in the background after the
+      // app is interactive instead of gating the loading screen.
+      let seedPending = false;
       try {
-        await SP.store.ensureBibleSeed((p, text) => {
-          setLoadingProgress(8 + p * 72, text || "Preparing Bible library...");
-        });
+        const flag = await SP.store.isBibleSeeded();
+        seedPending = !flag;
       } catch (e) {
-        console.warn("bible seed skipped", e);
+        seedPending = true;
       }
 
       setLoadingProgress(82, "Loading translations...");
@@ -715,6 +718,25 @@
       postStateResponse();
       if (SP.op.pushPreviewSettings) SP.op.pushPreviewSettings();
       setLoadingProgress(100, "Ready");
+
+      if (seedPending) {
+        // First run: parse and store the bundled bibles in the background so
+        // the operator is usable immediately.
+        window.setTimeout(() => {
+          toast("Preparing Bible library...");
+          SP.store
+            .ensureBibleSeed()
+            .then(async () => {
+              await SP.op.loadTranslations();
+              if (SP.op.resetScripturePickers) await SP.op.resetScripturePickers();
+              toast("Bible library ready", "ok");
+            })
+            .catch((e) => {
+              console.warn("bible seed skipped", e);
+              toast("Bible library failed to load", "err");
+            });
+        }, 400);
+      }
     } catch (e) {
       console.error("startup error", e);
     } finally {

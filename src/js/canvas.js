@@ -26,6 +26,9 @@
   let heartbeatId = null;
   let wheelTargetEl = null;
   let wheelTarget = 0;
+  let wheelRaf = 0;
+  let wheelPendingEl = null;
+  let wheelPendingMax = 0;
   let lastSectionReported = -1;
   let sectionReportTimer = null;
   let suppressSectionReportUntil = 0;
@@ -98,6 +101,7 @@
     slideNew.innerHTML = "";
     slideNew.appendChild(div);
     slideNew.scrollTop = 0;
+    cancelWheelScroll();
     wheelTargetEl = null;
     wheelTarget = 0;
 
@@ -135,6 +139,7 @@
     const el = activeSlideEl();
     if (!el || el.scrollHeight <= el.clientHeight) return;
     const step = amount || Math.round(el.clientHeight * 0.35);
+    cancelWheelScroll();
     el.scrollBy({ top: dir * step, behavior: scrollBehavior() });
     wheelTargetEl = null;
   }
@@ -145,7 +150,8 @@
     const max = el.scrollHeight - el.clientHeight;
     if (max <= 0) return;
     const top = Math.max(0, Math.min(1, Number(ratio) || 0)) * max;
-    el.scrollTo({ top, behavior: scrollBehavior() });
+    cancelWheelScroll();
+    el.scrollTop = top;
     wheelTargetEl = el;
     wheelTarget = top;
   }
@@ -162,6 +168,7 @@
       Math.min(max, el.scrollTop + (target.getBoundingClientRect().top - el.getBoundingClientRect().top))
     );
     const applyJump = () => {
+      cancelWheelScroll();
       el.scrollTop = top;
       wheelTargetEl = el;
       wheelTarget = top;
@@ -190,6 +197,7 @@
       }
       return;
     }
+    cancelWheelScroll();
     el.scrollTo({ top, behavior: scrollBehavior() });
     wheelTargetEl = el;
     wheelTarget = top;
@@ -231,6 +239,37 @@
     const msg = { type: "SCROLL_SYNC", ratio: value };
     if (PREVIEW) SP.comms.post(msg);
     else SP.comms.previewPost(msg);
+  }
+
+  // Coalesce high-frequency trackpad wheel events into a single per-frame
+  // scroll. Smooth-scrolling on every event restarts the animation and stutters,
+  // so we accumulate the target and apply it once per animation frame.
+  function flushWheelScroll() {
+    wheelRaf = 0;
+    const el = wheelPendingEl;
+    if (!el) return;
+    el.scrollTop = wheelTarget;
+    if (wheelPendingMax > 0) broadcastScrollRatio(wheelTarget / wheelPendingMax);
+  }
+
+  function cancelWheelScroll() {
+    if (wheelRaf) {
+      window.cancelAnimationFrame(wheelRaf);
+      wheelRaf = 0;
+    }
+    wheelPendingEl = null;
+    wheelPendingMax = 0;
+  }
+
+  function queueWheelScroll(el, max, deltaY) {
+    if (wheelTargetEl !== el) {
+      wheelTargetEl = el;
+      wheelTarget = el.scrollTop;
+    }
+    wheelTarget = Math.max(0, Math.min(max, wheelTarget + deltaY));
+    wheelPendingEl = el;
+    wheelPendingMax = max;
+    if (!wheelRaf) wheelRaf = window.requestAnimationFrame(flushWheelScroll);
   }
 
   function stepVerse(dir) {
@@ -623,9 +662,20 @@
       }
     }
 
-    // Seed bibles in the background; rendered content is supplied by the
-    // operator, so the canvas does not need to wait for the database.
-    SP.store.ensureBibleSeed().catch(() => {});
+    // The operator owns first-run bible seeding. Only fall back to seeding
+    // here when the operator is not present (standalone browser canvas) and the
+    // library is still empty, so the heavy parse never runs twice.
+    SP.store
+      .isBibleSeeded()
+      .then((seeded) => {
+        if (seeded) return;
+        if (SP.comms.isTauri() || typeof BroadcastChannel !== "undefined") {
+          // Operator/app window will handle it; avoid a duplicate parse.
+          return;
+        }
+        return SP.store.ensureBibleSeed();
+      })
+      .catch(() => {});
 
     window.addEventListener("resize", debounce(refreshActiveStyle, 120));
 
@@ -660,13 +710,7 @@
           const atBottom = !el || el.scrollTop >= max - 1;
           if (max > 0 && !(down ? atBottom : atTop)) {
             e.preventDefault();
-            if (wheelTargetEl !== el) {
-              wheelTargetEl = el;
-              wheelTarget = el.scrollTop;
-            }
-            wheelTarget = Math.max(0, Math.min(max, wheelTarget + e.deltaY));
-            el.scrollTo({ top: wheelTarget, behavior: scrollBehavior() });
-            broadcastScrollRatio(wheelTarget / max);
+            queueWheelScroll(el, max, e.deltaY);
             return;
           }
           e.preventDefault();
@@ -676,13 +720,7 @@
 
         if (!el || max <= 0) return;
         e.preventDefault();
-        if (wheelTargetEl !== el) {
-          wheelTargetEl = el;
-          wheelTarget = el.scrollTop;
-        }
-        wheelTarget = Math.max(0, Math.min(max, wheelTarget + e.deltaY));
-        el.scrollTo({ top: wheelTarget, behavior: scrollBehavior() });
-        broadcastScrollRatio(wheelTarget / max);
+        queueWheelScroll(el, max, e.deltaY);
       },
       { passive: false }
     );
