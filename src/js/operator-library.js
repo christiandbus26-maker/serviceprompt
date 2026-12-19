@@ -53,8 +53,21 @@
     op.$("note-editor").style.display = tab === "notes" ? "flex" : "none";
     op.$("plans-pane").style.display = tab === "plans" ? "flex" : "none";
     updateFooter(tab);
+    if (tab === "scripture") syncScriptureLoading();
     if (tab === "songs") renderLibrary();
     if (tab === "plans" && op.renderPlans) op.renderPlans();
+  }
+
+  // Replay the latest bible-seed snapshot whenever the Scripture tab opens so a
+  // first-launch seeding pass that started earlier is still visible here.
+  function syncScriptureLoading() {
+    const seed = op.getScriptureSeed ? op.getScriptureSeed() : null;
+    if (!seed) return;
+    if (seed.active || seed.value > 0 || seed.state === "ready" || seed.state === "error") {
+      showScriptureLoading(seed);
+    } else {
+      showScriptureLoading(null);
+    }
   }
 
   function onFooterNew() {
@@ -485,6 +498,29 @@
     await renderVersePicker();
   }
 
+  /* ---------- Bible library loading progress ---------- */
+
+  function showScriptureLoading(progress) {
+    const box = op.$("scripture-loading");
+    if (!box) return;
+    if (!progress) {
+      box.hidden = true;
+      box.classList.remove("is-ready", "is-error");
+      return;
+    }
+    box.hidden = false;
+    const pct = Math.max(0, Math.min(100, Math.round((Number(progress.value) || 0) * 100)));
+    const stateName = progress.state || "loading";
+    box.classList.toggle("is-ready", stateName === "ready");
+    box.classList.toggle("is-error", stateName === "error");
+    const fill = box.querySelector(".scripture-loading__fill");
+    if (fill) fill.style.width = pct + "%";
+    const pctEl = box.querySelector(".scripture-loading__percent");
+    if (pctEl) pctEl.textContent = pct + "%";
+    const textEl = box.querySelector(".scripture-loading__text");
+    if (textEl && progress.text) textEl.textContent = progress.text;
+  }
+
   async function fetchScripture() {
     const translation = op.$("translation-select").value;
     const book = op.$("book-select").value;
@@ -584,6 +620,24 @@
       styling: buildStyling(op.currentSettings())
     };
     op.postRender(payload, { kind: "note", text });
+  }
+
+  function noteAddToService() {
+    const text = op.$("note-text").value.trim();
+    if (!text) {
+      op.toast("Type an announcement first", "err");
+      return;
+    }
+    state.service.items.push({
+      id: SP.store.makeId(),
+      type: "announcement",
+      title: "Announcement",
+      subtitle: "Note",
+      text
+    });
+    op.renderSetlist();
+    op.renderUpNext();
+    op.toast("Added to service plan", "ok");
   }
 
   /* ---------- Song editor modal ---------- */
@@ -845,6 +899,7 @@
     fetchScripture,
     renderChapterPicker,
     renderVersePicker,
+    showScriptureLoading,
     resetScripturePickers,
     setScriptureSelection,
     scriptureSend,

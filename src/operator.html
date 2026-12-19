@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" data-theme="dark" data-anim="on">
 <head>
   <meta charset="UTF-8" />
@@ -80,18 +80,31 @@
             <select id="book-select" style="width:100%"></select>
           </div>
         </div>
+        <div id="scripture-loading" class="scripture-loading" role="status" aria-live="polite" hidden>
+          <div class="scripture-loading__head">
+            <span class="scripture-loading__label">
+              <span class="scripture-loading__spinner" aria-hidden="true"></span>
+              <span>Preparing Bible library</span>
+            </span>
+            <span class="scripture-loading__percent">0%</span>
+          </div>
+          <div class="scripture-loading__track">
+            <div class="scripture-loading__fill"></div>
+          </div>
+          <div class="scripture-loading__text">Loading translations...</div>
+        </div>
         <div class="row picker-row">
           <div>
             <label>Chapter</label>
             <div class="num-picker" id="chapter-picker">
-              <button type="button" class="num-picker__trigger" id="chapter-trigger"><span id="chapter-value">1</span><span class="num-picker__caret" aria-hidden="true">▾</span></button>
+              <button type="button" class="num-picker__trigger" id="chapter-trigger"><span id="chapter-value">1</span><span class="num-picker__caret" aria-hidden="true">â–¾</span></button>
               <div class="num-picker__panel" id="chapter-panel" hidden></div>
             </div>
           </div>
           <div>
             <label>Verse</label>
             <div class="num-picker" id="verse-picker">
-              <button type="button" class="num-picker__trigger" id="verse-trigger"><span id="verse-value">1</span><span class="num-picker__caret" aria-hidden="true">▾</span></button>
+              <button type="button" class="num-picker__trigger" id="verse-trigger"><span id="verse-value">1</span><span class="num-picker__caret" aria-hidden="true">â–¾</span></button>
               <div class="num-picker__panel" id="verse-panel" hidden></div>
             </div>
           </div>
@@ -216,72 +229,23 @@
         <h2 id="plan-modal-title">Create Plan</h2>
         <button class="icon-btn" data-close data-icon="x"></button>
       </div>
-      <div class="modal-body plan-modal-body">
-        <section class="plan-box">
-          <div class="plan-box__title"><span data-icon="list-check"></span> Plan</div>
-          <div class="form-row">
-            <label for="plan-name-input">Plan name</label>
-            <input id="plan-name-input" type="text" placeholder="e.g. Sunday Morning" autocomplete="off" />
-          </div>
-          <div class="form-row" style="margin-bottom:0">
-            <label>Plan items</label>
-            <div class="plan-items" id="plan-items"></div>
-          </div>
-        </section>
-
-        <section class="plan-box">
-          <div class="plan-box__title"><span data-icon="music"></span> Songs</div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="plan-name-input">Plan name</label>
+          <input id="plan-name-input" type="text" placeholder="e.g. Sunday Morning" autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label>Plan items</label>
+          <div class="plan-items" id="plan-items"></div>
+        </div>
+        <div class="form-row" style="margin-bottom:0">
+          <label for="plan-song-search">Add songs</label>
           <div class="plan-add">
-            <input id="plan-song-search" type="text" placeholder="Search songs to add" autocomplete="off" />
+            <input id="plan-song-search" type="text" placeholder="Search library songs" autocomplete="off" />
             <span class="icon" data-icon="search"></span>
           </div>
-          <div class="plan-song-hint" id="plan-song-hint">Start typing to search your song library.</div>
           <div class="plan-song-results list" id="plan-song-results"></div>
-        </section>
-
-        <section class="plan-box">
-          <div class="plan-box__title"><span data-icon="book"></span> Scripture</div>
-          <div class="form-row">
-            <label>Translation &amp; Book</label>
-            <div class="plan-scripture-row">
-              <select id="plan-translation" aria-label="Translation"></select>
-              <select id="plan-book" aria-label="Book"></select>
-            </div>
-          </div>
-          <div class="form-row">
-            <label>Chapter</label>
-            <div class="num-picker" id="plan-chapter-picker">
-              <button type="button" class="num-picker__trigger" id="plan-chapter-trigger"><span id="plan-chapter-value">1</span><span class="num-picker__caret" aria-hidden="true">&#9662;</span></button>
-              <div class="num-picker__panel" id="plan-chapter-panel" hidden></div>
-            </div>
-          </div>
-          <div class="form-row">
-            <label>Verses</label>
-            <div class="plan-scripture-row">
-              <div class="plan-verse-field">
-                <label class="plan-sub-label">From Verse</label>
-                <div class="num-picker" id="plan-from-picker">
-                  <button type="button" class="num-picker__trigger" id="plan-from-trigger"><span id="plan-from-value">1</span><span class="num-picker__caret" aria-hidden="true">&#9662;</span></button>
-                  <div class="num-picker__panel" id="plan-from-panel" hidden></div>
-                </div>
-              </div>
-              <div class="plan-verse-field">
-                <label class="plan-sub-label">To Verse</label>
-                <div class="num-picker" id="plan-to-picker">
-                  <button type="button" class="num-picker__trigger" id="plan-to-trigger"><span id="plan-to-value">1</span><span class="num-picker__caret" aria-hidden="true">&#9662;</span></button>
-                  <div class="num-picker__panel" id="plan-to-panel" hidden></div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <button id="btn-plan-add-scripture" class="btn btn-sm btn-primary"><span data-icon="book"></span> Add scripture</button>
-        </section>
-
-        <section class="plan-box">
-          <div class="plan-box__title"><span data-icon="speakerphone"></span> Notes</div>
-          <textarea id="plan-announcement" rows="2" placeholder="Type an announcement"></textarea>
-          <button id="btn-plan-add-announcement" class="btn btn-sm btn-primary"><span data-icon="speakerphone"></span> Add announcement</button>
-        </section>
+        </div>
       </div>
       <div class="modal-footer">
         <button class="btn" data-close>Cancel</button>
@@ -503,48 +467,6 @@
       <div class="modal-footer">
         <button id="btn-import-pick" class="btn"><span data-icon="folder-open"></span> Choose file</button>
         <button id="btn-import-start" class="btn btn-primary"><span class="spinner" id="import-spinner" hidden></span><span id="import-btn-label">Import</span></button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Edit Bible name modal -->
-  <div class="modal-overlay" id="rename-translation-modal">
-    <div class="modal" role="dialog" aria-modal="true" style="max-width:420px">
-      <div class="modal-header">
-        <h2>Edit Bible Name</h2>
-        <button class="icon-btn" data-close data-icon="x"></button>
-      </div>
-      <div class="modal-body">
-        <div class="form-row">
-          <label>Translation code</label>
-          <input id="rename-translation-code" type="text" readonly />
-        </div>
-        <div class="form-row">
-          <label for="rename-translation-name">Display name</label>
-          <input id="rename-translation-name" type="text" placeholder="e.g. New Living Translation" autocomplete="off" />
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button id="btn-rename-translation-reset" class="btn">Reset to default</button>
-        <button id="btn-rename-translation-save" class="btn btn-primary"><span data-icon="check"></span> Save</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Override / Skip / Cancel choice modal -->
-  <div class="modal-overlay" id="choice-modal">
-    <div class="modal" role="dialog" aria-modal="true" style="max-width:440px">
-      <div class="modal-header">
-        <h2 id="choice-title">Duplicate songs</h2>
-        <button class="icon-btn" data-close data-icon="x"></button>
-      </div>
-      <div class="modal-body">
-        <p id="choice-message" style="font-size:14px; color:var(--text-1); line-height:1.5"></p>
-      </div>
-      <div class="modal-footer">
-        <button class="btn" data-close>Cancel</button>
-        <button id="choice-skip" class="btn">Skip</button>
-        <button id="choice-override" class="btn btn-primary">Override</button>
       </div>
     </div>
   </div>

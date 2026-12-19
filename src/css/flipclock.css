@@ -1,4 +1,4 @@
-/* Retro mechanical flip clock / timer.
+﻿/* Retro mechanical flip clock / timer.
    Montserrat ExtraBold (800), bundled locally via css/fonts.css.
    Shared by the Canvas display and the Operator preview (iframe). */
 
@@ -79,6 +79,8 @@
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
   user-select: none;
+  /* Optical correction so the glyph ink sits exactly on the seam both ways. */
+  transform: translateY(0.0023em);
 }
 .flip-card__leaf--top .flip-card__glyph,
 .flip-card__leaf--flip-top .flip-card__glyph {

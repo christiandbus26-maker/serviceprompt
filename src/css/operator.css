@@ -1,4 +1,4 @@
-/* Operator view layout */
+﻿/* Operator view layout */
 
 .app-header {
   display: flex;
@@ -295,6 +295,134 @@
 .scripture-results .ref {
   color: var(--accent);
   font-weight: 700;
+}
+
+/* Bible library first-run progress */
+.scripture-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 12px;
+  padding: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  animation: scripture-loading-in var(--speed-normal) var(--ease-out) both;
+}
+.scripture-loading[hidden] {
+  display: none;
+}
+.scripture-loading__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scripture-loading__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+.scripture-loading__label > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scripture-loading__percent {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.scripture-loading__spinner {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-soft-strong);
+  border-top-color: var(--accent);
+  animation: scripture-loading-spin 700ms linear infinite;
+}
+.scripture-loading__track {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  background: var(--bg-input);
+  border-radius: 999px;
+}
+.scripture-loading__fill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-hover));
+  box-shadow: 0 0 12px var(--accent-soft-strong);
+  transition: width var(--speed-normal) var(--ease-out);
+}
+.scripture-loading__text {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scripture-loading.is-ready {
+  border-color: var(--green);
+}
+.scripture-loading.is-ready .scripture-loading__percent {
+  color: var(--green);
+}
+.scripture-loading.is-ready .scripture-loading__fill {
+  background: var(--green);
+  box-shadow: 0 0 12px var(--green-soft);
+}
+.scripture-loading.is-ready .scripture-loading__spinner {
+  border-color: transparent;
+  animation: none;
+}
+.scripture-loading.is-error {
+  border-color: var(--red);
+}
+.scripture-loading.is-error .scripture-loading__percent {
+  color: var(--red);
+}
+.scripture-loading.is-error .scripture-loading__fill {
+  background: var(--red);
+  box-shadow: none;
+}
+.scripture-loading.is-error .scripture-loading__spinner {
+  border-color: var(--red-soft);
+  border-top-color: var(--red);
+  animation: none;
+}
+@keyframes scripture-loading-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes scripture-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scripture-loading,
+  .scripture-loading__spinner {
+    animation: none;
+  }
+  .scripture-loading__fill {
+    transition: none;
+  }
 }
 
 /* Announcements */

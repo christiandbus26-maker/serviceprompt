@@ -532,6 +532,8 @@
     state.selectedIndex = -1;
     state.songSectionIndex = 0;
     op.setPlanTitle(name);
+    const nameInput = op.$("service-name-input");
+    if (nameInput) nameInput.value = name;
     op.renderSetlist();
     await renderPlans();
     op.closeModals();
@@ -540,8 +542,12 @@
 
   const planItemsEl = op.$("plan-items");
   op.$("btn-plan-save").addEventListener("click", savePlanModal);
-  op.$("btn-plan-add-scripture").addEventListener("click", addScriptureToPlanDraft);
-  op.$("btn-plan-add-announcement").addEventListener("click", addAnnouncementToPlanDraft);
+  if (op.$("btn-plan-add-scripture")) {
+    op.$("btn-plan-add-scripture").addEventListener("click", addScriptureToPlanDraft);
+  }
+  if (op.$("btn-plan-add-announcement")) {
+    op.$("btn-plan-add-announcement").addEventListener("click", addAnnouncementToPlanDraft);
+  }
   op.$("plan-song-search").addEventListener("input", renderPlanSongResults);
   op.$("plan-chapter-trigger").addEventListener("click", (e) => {
     e.stopPropagation();
