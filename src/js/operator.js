@@ -627,6 +627,69 @@
     if (text != null) setLoadingText(text);
   }
 
+  // Seeding can report progress before the Scripture section is rendered, so
+  // keep the latest snapshot and replay it when the bar first appears.
+  let scriptureSeed = { active: false, value: 0, text: "Loading translations...", state: "loading" };
+  let scriptureSeedHideTimer = null;
+
+  function paintScriptureSeed() {
+    if (!SP.op.showScriptureLoading) return;
+    SP.op.showScriptureLoading({
+      value: scriptureSeed.value,
+      text: scriptureSeed.text,
+      state: scriptureSeed.state
+    });
+  }
+
+  function scriptureSectionVisible() {
+    return state.tab === "scripture";
+  }
+
+  function finishScriptureSeed(stateName, text) {
+    scriptureSeed.active = false;
+    scriptureSeed.value = 1;
+    scriptureSeed.state = stateName;
+    scriptureSeed.text = text;
+    paintScriptureSeed();
+    // Keep the finished bar in view only when the operator is on Scripture;
+    // otherwise clear it so returning to the section shows a clean picker.
+    if (!scriptureSectionVisible()) {
+      if (SP.op.showScriptureLoading) SP.op.showScriptureLoading(null);
+      return;
+    }
+    if (scriptureSeedHideTimer) window.clearTimeout(scriptureSeedHideTimer);
+    scriptureSeedHideTimer = window.setTimeout(() => {
+      if (scriptureSeed.active) return;
+      if (SP.op.showScriptureLoading) SP.op.showScriptureLoading(null);
+    }, stateName === "error" ? 6000 : 2200);
+  }
+
+  async function seedBiblesInBackground() {
+    if (scriptureSeed.active) return;
+    if (scriptureSeedHideTimer) {
+      window.clearTimeout(scriptureSeedHideTimer);
+      scriptureSeedHideTimer = null;
+    }
+    scriptureSeed = { active: true, value: 0, text: "Loading translations...", state: "loading" };
+    paintScriptureSeed();
+    try {
+      await SP.store.ensureBibleSeed((value, text, meta) => {
+        if (!scriptureSeed.active) return;
+        const next = meta && typeof meta.overall === "number" ? meta.overall : value;
+        scriptureSeed.value = Math.max(scriptureSeed.value, Math.min(1, next || 0));
+        if (text) scriptureSeed.text = text;
+      });
+      await SP.op.loadTranslations();
+      if (SP.op.resetScripturePickers) await SP.op.resetScripturePickers();
+      finishScriptureSeed("ready", "Bible library ready");
+      if (!scriptureSectionVisible()) toast("Bible library ready", "ok");
+    } catch (e) {
+      console.warn("bible seed skipped", e);
+      finishScriptureSeed("error", "Bible library failed to load");
+      if (!scriptureSectionVisible()) toast("Bible library failed to load", "err");
+    }
+  }
+
   async function init() {
     try {
       // Wire the UI immediately so icons/buttons render and respond without
@@ -721,21 +784,10 @@
 
       if (seedPending) {
         // First run: parse and store the bundled bibles in the background so
-        // the operator is usable immediately.
-        window.setTimeout(() => {
-          toast("Preparing Bible library...");
-          SP.store
-            .ensureBibleSeed()
-            .then(async () => {
-              await SP.op.loadTranslations();
-              if (SP.op.resetScripturePickers) await SP.op.resetScripturePickers();
-              toast("Bible library ready", "ok");
-            })
-            .catch((e) => {
-              console.warn("bible seed skipped", e);
-              toast("Bible library failed to load", "err");
-            });
-        }, 400);
+        // the operator is usable immediately. The Scripture section shows a
+        // progress bar while this runs; a toast is only used when the operator
+        // is not on that section so they still get a confirmation.
+        window.setTimeout(() => seedBiblesInBackground(), 300);
       }
     } catch (e) {
       console.error("startup error", e);
@@ -878,6 +930,7 @@
     refreshLive,
     switchTab,
     updateShortcutLabels,
+    getScriptureSeed: () => scriptureSeed,
     goLive,
     updateLiveButton,
     clearCanvas,

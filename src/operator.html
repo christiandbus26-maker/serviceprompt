@@ -80,6 +80,19 @@
             <select id="book-select" style="width:100%"></select>
           </div>
         </div>
+        <div id="scripture-loading" class="scripture-loading" role="status" aria-live="polite" hidden>
+          <div class="scripture-loading__head">
+            <span class="scripture-loading__label">
+              <span class="scripture-loading__spinner" aria-hidden="true"></span>
+              <span>Preparing Bible library</span>
+            </span>
+            <span class="scripture-loading__percent">0%</span>
+          </div>
+          <div class="scripture-loading__track">
+            <div class="scripture-loading__fill"></div>
+          </div>
+          <div class="scripture-loading__text">Loading translations...</div>
+        </div>
         <div class="row picker-row">
           <div>
             <label>Chapter</label>
