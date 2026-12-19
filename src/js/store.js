@@ -76,39 +76,32 @@
   }
 
   async function ensureBibleSeed(onProgress) {
-    // onProgress(value, text, meta): value is a 0..1 fraction for this run.
-    // meta.overall is the 0..1 fraction including any fresher import that is
-    // already ahead of the seed, so callers can show one continuous bar.
     const report = typeof onProgress === "function" ? onProgress : function () {};
-    const files = BIBLE_SEED_FILES;
     const flag = await db.settings.get("bible-seeded");
     if (flag && flag.value === true) {
-      report(1, "Bible library ready", { overall: 1 });
+      report(1, "Bible library ready");
       return { seeded: true };
     }
+    const files = BIBLE_SEED_FILES;
     const result = {};
     const doneFlag = (await db.settings.get("bible-seeded-codes")) || { key: "bible-seeded-codes", value: [] };
     const done = new Set(Array.isArray(doneFlag.value) ? doneFlag.value : []);
     for (let ci = 0; ci < files.length; ci++) {
       const entry = files[ci];
       if (done.has(entry.code)) {
-        const value = ci / files.length;
-        report(value, entry.name + " ready", { overall: value });
+        report(ci / files.length, entry.name + " ready");
         continue;
       }
       try {
-        const value = ci / files.length;
-        report(value, "Loading " + entry.name + "...", { overall: value });
+        report(ci / files.length, "Loading " + entry.name + "...");
         const verses = await parseSeedFile(entry);
         const CHUNK = 5000;
         for (let i = 0; i < verses.length; i += CHUNK) {
           await db.scriptures.bulkPut(verses.slice(i, i + CHUNK));
-          const doneCount = Math.min(verses.length, i + CHUNK);
-          const chunkValue = (ci + doneCount / (verses.length || 1)) / files.length;
+          const done = Math.min(verses.length, i + CHUNK);
           report(
-            chunkValue,
-            "Saving " + entry.code + " (" + doneCount + "/" + verses.length + ")",
-            { overall: chunkValue }
+            (ci + done / (verses.length || 1)) / files.length,
+            "Saving " + entry.code + " (" + done + "/" + verses.length + ")"
           );
           await new Promise((r) => setTimeout(r, 0));
         }
@@ -120,7 +113,7 @@
       }
     }
     await db.settings.put({ key: "bible-seeded", value: true });
-    report(1, "Bible library ready", { overall: 1 });
+    report(1, "Bible library ready");
     return result;
   }
 

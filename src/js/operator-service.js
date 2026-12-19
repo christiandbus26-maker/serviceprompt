@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   "use strict";
 
   const op = window.SP.op;
@@ -282,7 +282,6 @@
       if (state.preview && state.preview.payload) SP.comms.previewPost(state.preview.payload);
     } else {
       state.stagedKind = "clock";
-      state.preview = null;
       updateNowMatch();
       SP.comms.previewPost({ type: "CLOCK", visible: true });
     }
