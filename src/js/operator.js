@@ -632,6 +632,8 @@
   let scriptureSeed = { active: false, value: 0, text: "Loading translations...", state: "loading" };
   let scriptureSeedHideTimer = null;
 
+  let scriptureSeedPaintQueued = false;
+
   function paintScriptureSeed() {
     if (!SP.op.showScriptureLoading) return;
     SP.op.showScriptureLoading({
@@ -639,6 +641,22 @@
       text: scriptureSeed.text,
       state: scriptureSeed.state
     });
+  }
+
+  // Coalesce bursts of progress reports into one paint per frame so the bar
+  // visibly advances during seeding instead of only on tab switches.
+  function queueScriptureSeedPaint() {
+    if (scriptureSeedPaintQueued) return;
+    scriptureSeedPaintQueued = true;
+    const flush = () => {
+      scriptureSeedPaintQueued = false;
+      paintScriptureSeed();
+    };
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(flush);
+    } else {
+      window.setTimeout(flush, 16);
+    }
   }
 
   function scriptureSectionVisible() {
@@ -678,6 +696,7 @@
         const next = meta && typeof meta.overall === "number" ? meta.overall : value;
         scriptureSeed.value = Math.max(scriptureSeed.value, Math.min(1, next || 0));
         if (text) scriptureSeed.text = text;
+        queueScriptureSeedPaint();
       });
       await SP.op.loadTranslations();
       if (SP.op.resetScripturePickers) await SP.op.resetScripturePickers();
